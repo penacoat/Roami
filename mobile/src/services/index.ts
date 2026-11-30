@@ -6,7 +6,13 @@ import { listPreparation, savePreparation, removePreparation } from './Preparati
 import { getFeed } from './DiscoveryService';
 import { getPlace, listPlaces, resolveCity } from './PlaceService';
 import { followUser, getFollowing, unfollowUser } from './FollowService';
-import { ensureProfile, getProfile, updateProfile } from './ProfileService';
+import {
+  ensureProfile,
+  getProfile,
+  searchUsers,
+  setUsername,
+  updateProfile,
+} from './ProfileService';
 import { createRecommendation } from './RecommendationService';
 import {
   addFixedActivity,
@@ -49,6 +55,8 @@ export function registerServices(): void {
     ensureProfile,
     getProfile,
     updateProfile,
+    setUsername,
+    searchUsers,
     getPlace,
     getFeed,
     getFollowing,

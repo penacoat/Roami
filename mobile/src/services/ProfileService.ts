@@ -3,6 +3,10 @@ import type {
   EnsureProfileResponse,
   GetProfileRequest,
   GetProfileResponse,
+  SearchUsersRequest,
+  SearchUsersResponse,
+  SetUsernameRequest,
+  SetUsernameResponse,
   UpdateProfileRequest,
   UpdateProfileResponse,
 } from '@roami/shared';
@@ -10,8 +14,10 @@ import type {
 import { ApiError } from '../api';
 import { getCurrentUser, getCurrentUserId } from '../auth/AuthService';
 import {
+  claimUsername,
   createProfileIfMissing,
   getProfileById,
+  searchUsersByUsernamePrefix,
   updateProfileFields,
   type ProfileFields,
 } from '../repositories/UserRepository';
@@ -23,6 +29,9 @@ const MAX_BIO = 500;
 const MAX_INTERESTS = 20;
 const MAX_INTEREST_LENGTH = 40;
 const DEFAULT_NAME = 'Traveler';
+// Matches validUsername in firestore.rules.
+const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
+const MAX_SEARCH_RESULTS = 20;
 
 function requireUserId(): string {
   const userId = getCurrentUserId();
@@ -117,4 +126,48 @@ export async function updateProfile(request: UpdateProfileRequest): Promise<Upda
   const profile = await updateProfileFields(userId, changes);
   if (!profile) throw new ApiError('not-found', 'Your profile has not been created yet.');
   return { profile };
+}
+
+/** Trims, drops a leading "@", and lowercases. */
+function normalizeUsername(raw: string): string {
+  return raw.trim().replace(/^@/, '').toLowerCase();
+}
+
+export async function setUsername(request: SetUsernameRequest): Promise<SetUsernameResponse> {
+  const userId = requireUserId();
+  if (typeof request.username !== 'string') {
+    throw new ApiError('invalid-argument', 'Enter a username.');
+  }
+  const username = normalizeUsername(request.username);
+  if (username.length === 0) throw new ApiError('invalid-argument', 'Enter a username.');
+  if (!USERNAME_PATTERN.test(username)) {
+    throw new ApiError(
+      'invalid-argument',
+      'Usernames are 3 to 20 characters: letters, numbers, and underscores.',
+    );
+  }
+
+  const result = await claimUsername(userId, username);
+  if (result.status === 'taken') {
+    throw new ApiError('already-exists', `@${username} is taken. Try another username.`);
+  }
+  if (result.status === 'no-profile') {
+    throw new ApiError('not-found', 'Your profile has not been created yet.');
+  }
+  return { profile: result.profile };
+}
+
+export async function searchUsers(request: SearchUsersRequest): Promise<SearchUsersResponse> {
+  const myId = requireUserId();
+  const prefix = normalizeUsername(typeof request.query === 'string' ? request.query : '');
+  // Partial input is fine ("br" while typing); anything a username can't contain matches no one.
+  if (prefix.length === 0 || !/^[a-z0-9_]+$/.test(prefix)) return { users: [] };
+
+  const requested = Number.isInteger(request.limit)
+    ? (request.limit as number)
+    : MAX_SEARCH_RESULTS;
+  const max = Math.min(Math.max(requested, 1), MAX_SEARCH_RESULTS);
+  // Ask for one extra in case the signed-in user is among the matches.
+  const found = await searchUsersByUsernamePrefix(prefix, max + 1);
+  return { users: found.filter((user) => user.id !== myId).slice(0, max) };
 }

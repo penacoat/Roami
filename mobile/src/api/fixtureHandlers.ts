@@ -213,6 +213,8 @@ const discoveryHandlers: Pick<
   | 'ensureProfile'
   | 'getProfile'
   | 'updateProfile'
+  | 'setUsername'
+  | 'searchUsers'
   | 'resolveCity'
   | 'listPlaces'
   | 'getPlace'
@@ -256,6 +258,33 @@ const discoveryHandlers: Pick<
       interests: request.interests ?? profile.interests,
     };
     return clone({ profile });
+  },
+
+  async setUsername(request) {
+    await delay();
+    const username = request.username.trim().replace(/^@/, '').toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      throw new ApiError(
+        'invalid-argument',
+        'Usernames are 3 to 20 characters: letters, numbers, and underscores.',
+      );
+    }
+    if (OTHER_USERS.some((u) => u.username === username)) {
+      throw new ApiError('already-exists', `@${username} is taken. Try another username.`);
+    }
+    profile = { ...profile, username };
+    return clone({ profile });
+  },
+
+  async searchUsers(request) {
+    await delay();
+    const prefix = request.query.trim().replace(/^@/, '').toLowerCase();
+    if (!prefix || !/^[a-z0-9_]+$/.test(prefix)) return { users: [] };
+    const max = Math.min(Math.max(request.limit ?? 20, 1), 20);
+    const users = OTHER_USERS.filter((u) => u.username?.startsWith(prefix))
+      .sort((a, b) => (a.username ?? '').localeCompare(b.username ?? ''))
+      .slice(0, max);
+    return clone({ users });
   },
 
   async resolveCity(request) {

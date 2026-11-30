@@ -60,6 +60,8 @@ class FakeFirestoreError extends Error {
   }
 }
 
+const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
+
 const deny = (why: string) => new FakeFirestoreError('permission-denied', `Rules deny: ${why}`);
 
 interface DocRef {
@@ -72,15 +74,28 @@ interface CollectionRef {
   kind: 'collection';
   collection: string;
 }
+type FilterOp = '==' | 'in' | '>=' | '<=';
 interface Filter {
+  kind?: undefined;
   field: string;
-  op: '==' | 'in';
+  op: FilterOp;
   value: unknown;
 }
+interface OrderBy {
+  kind: 'orderBy';
+  field: string;
+}
+interface Limit {
+  kind: 'limit';
+  count: number;
+}
+type Constraint = Filter | OrderBy | Limit;
 interface Query {
   kind: 'query';
   collection: string;
   filters: Filter[];
+  orderBy?: string;
+  limit?: number;
 }
 
 /** Test controls: the data, the signed-in user, and a log of operations. */
@@ -142,6 +157,7 @@ function checkRead(ref: DocRef, data: Data | undefined) {
   switch (ref.collection) {
     case 'places':
     case 'users':
+    case 'usernames':
       return;
     case 'trips':
       if (!data) throw deny('reading a trip that does not exist');
@@ -165,6 +181,7 @@ function checkQuery(q: Query) {
   const eq = (field: string) => q.filters.find((f) => f.field === field && f.op === '==');
   switch (q.collection) {
     case 'places':
+    case 'users':
       return;
     case 'trips':
       if (eq('ownerId')?.value !== uid) throw deny('trip queries need where ownerId == me');
@@ -318,10 +335,42 @@ function checkWrite(
     return;
   }
 
+  if (collectionName === 'usernames') {
+    if (!next) {
+      if (previous?.uid !== uid) throw deny('only the owner can free a username');
+      if (after.get(`users/${uid}`)?.username === id)
+        throw deny('free a username only after changing it');
+      return;
+    }
+    if (previous) throw deny('a username claim cannot be changed');
+    if (!USERNAME_PATTERN.test(id)) throw deny('invalid username');
+    if (!sameKeys(next, ['uid']) || next.uid !== uid) throw deny('claim must be {uid: me}');
+    if (after.get(`users/${uid}`)?.username !== id) {
+      throw deny('claim a username only while putting it on your profile');
+    }
+    return;
+  }
+
   if (collectionName === 'users') {
     if (id !== uid) throw deny('you can only write your own profile');
     if (!next) throw deny('profiles cannot be deleted');
-    const allowed = ['id', 'name', 'bio', 'interests', 'createdAt'];
+    if (next.username !== undefined) {
+      if (typeof next.username !== 'string' || !USERNAME_PATTERN.test(next.username)) {
+        throw deny('invalid username');
+      }
+      if (after.get(`usernames/${next.username}`)?.uid !== uid) {
+        throw deny('the profile username must be claimed by you');
+      }
+    }
+    const oldName = previous?.username;
+    if (
+      typeof oldName === 'string' &&
+      oldName !== next.username &&
+      after.has(`usernames/${oldName}`)
+    ) {
+      throw deny('changing username must free the old one');
+    }
+    const allowed = ['id', 'name', 'bio', 'interests', 'createdAt', 'username'];
     if (Object.keys(next).some((k) => !allowed.includes(k))) {
       throw deny(`profile fields ${Object.keys(next).join(',')}`);
     }
@@ -424,7 +473,18 @@ function commit(writes: Map<string, Data | null>) {
 
 function matches(data: Data, filter: Filter): boolean {
   const value = data[filter.field];
-  return filter.op === '==' ? value === filter.value : (filter.value as unknown[]).includes(value);
+  switch (filter.op) {
+    case '==':
+      return value === filter.value;
+    case 'in':
+      return (filter.value as unknown[]).includes(value);
+    // Like Firestore, a range filter only matches documents that have the field
+    // with the same type as the bound.
+    case '>=':
+      return typeof value === typeof filter.value && (value as string) >= (filter.value as string);
+    case '<=':
+      return typeof value === typeof filter.value && (value as string) <= (filter.value as string);
+  }
 }
 
 function snapshot(ref: DocRef, data: Data | undefined) {
@@ -455,31 +515,55 @@ export const firestoreModule = {
     const [name, id] = segments;
     return { kind: 'doc', collection: name, id, path: `${name}/${id}` };
   },
-  where(field: string, op: '==' | 'in', value: unknown): Filter {
-    if (op !== '==' && op !== 'in') throw new Error(`fake supports only == and in, not ${op}`);
+  where(field: string, op: FilterOp, value: unknown): Filter {
+    if (!['==', 'in', '>=', '<='].includes(op)) {
+      throw new Error(`fake supports only ==, in, >= and <=, not ${op}`);
+    }
     if (op === 'in' && (!Array.isArray(value) || value.length === 0 || value.length > 30)) {
       throw new FakeFirestoreError('invalid-argument', "'in' needs 1 to 30 values");
     }
     return { field, op, value };
   },
-  query(ref: CollectionRef, ...filters: Filter[]): Query {
-    return { kind: 'query', collection: ref.collection, filters };
+  orderBy(field: string): OrderBy {
+    return { kind: 'orderBy', field };
+  },
+  limit(count: number): Limit {
+    return { kind: 'limit', count };
+  },
+  query(ref: CollectionRef, ...constraints: Constraint[]): Query {
+    const filters = constraints.filter((c): c is Filter => c.kind === undefined);
+    const order = constraints.find((c): c is OrderBy => c.kind === 'orderBy');
+    const max = constraints.find((c): c is Limit => c.kind === 'limit');
+    return {
+      kind: 'query',
+      collection: ref.collection,
+      filters,
+      orderBy: order?.field,
+      limit: max?.count,
+    };
   },
   async getDoc(ref: DocRef) {
     return readDoc(ref);
   },
   async getDocs(q: Query | CollectionRef) {
-    const filters = q.kind === 'query' ? q.filters : [];
-    const asQuery: Query = { kind: 'query', collection: q.collection, filters };
+    const asQuery: Query =
+      q.kind === 'query' ? q : { kind: 'query', collection: q.collection, filters: [] };
+    const { filters, orderBy: orderField, limit: max } = asQuery;
     checkQuery(asQuery);
-    const docs = [...fake.docs.entries()]
+    let entries = [...fake.docs.entries()]
       .filter(([path]) => path.startsWith(`${q.collection}/`))
-      .filter(([, data]) => filters.every((f) => matches(data, f)))
-      .map(([path, data]) => {
-        fake.reads += 1;
-        const id = path.split('/')[1];
-        return snapshot({ kind: 'doc', collection: q.collection, id, path }, data);
-      });
+      .filter(([, data]) => filters.every((f) => matches(data, f)));
+    if (orderField) {
+      entries = entries
+        .filter(([, data]) => data[orderField] !== undefined)
+        .sort(([, a], [, b]) => (String(a[orderField]) < String(b[orderField]) ? -1 : 1));
+    }
+    if (max !== undefined) entries = entries.slice(0, max);
+    const docs = entries.map(([path, data]) => {
+      fake.reads += 1;
+      const id = path.split('/')[1];
+      return snapshot({ kind: 'doc', collection: q.collection, id, path }, data);
+    });
     return { docs, size: docs.length, empty: docs.length === 0 };
   },
   async setDoc(ref: DocRef, data: Data) {

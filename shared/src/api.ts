@@ -32,6 +32,7 @@ export type ApiErrorCode =
   | 'permission-denied' // signed in but not allowed (e.g. not the trip owner)
   | 'invalid-argument' // the request failed validation
   | 'not-found'
+  | 'already-exists' // e.g. the username is taken
   | 'aborted' // stale trip revision
   | 'unavailable' // an external service is down; show "unavailable", never zero
   | 'internal';
@@ -61,6 +62,33 @@ export interface UpdateProfileRequest {
 }
 export interface UpdateProfileResponse {
   profile: PublicUser;
+}
+
+/**
+ * Sets or changes the signed-in user's username. Input is trimmed, a leading
+ * "@" is dropped, and it is lowercased; it must then be 3 to 20 of a-z, 0-9
+ * and _. Fails with 'already-exists' if someone else has it. Changing frees
+ * the old username for others.
+ */
+export interface SetUsernameRequest {
+  username: string;
+}
+export interface SetUsernameResponse {
+  profile: PublicUser;
+}
+
+/**
+ * Finds users whose username starts with the query (case-insensitive, a
+ * leading "@" is ignored), in alphabetical order. Leaves out the signed-in
+ * user and users without a username. A query with characters a username
+ * can't contain returns no users rather than an error.
+ */
+export interface SearchUsersRequest {
+  query: string;
+  limit?: number; // 1 to 20, default 20
+}
+export interface SearchUsersResponse {
+  users: PublicUser[];
 }
 
 // ---------- Discovery and map ----------
@@ -403,6 +431,8 @@ export interface ApiContract {
     request: UpdateProfileRequest;
     response: UpdateProfileResponse;
   };
+  setUsername: { request: SetUsernameRequest; response: SetUsernameResponse };
+  searchUsers: { request: SearchUsersRequest; response: SearchUsersResponse };
   resolveCity: { request: ResolveCityRequest; response: ResolveCityResponse };
   listPlaces: { request: ListPlacesRequest; response: ListPlacesResponse };
   getPlace: { request: GetPlaceRequest; response: GetPlaceResponse };
