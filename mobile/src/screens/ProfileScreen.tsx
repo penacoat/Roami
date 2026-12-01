@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { signOut } from '../auth/AuthService';
+import { ProfileForm } from '../components/profile/profileForm';
 import { PageSignature } from '../design/PageSignature';
 import { palette, type } from '../design/tokens';
+import { FindPeople } from '../components/profile/findPeople';
 
 /** Account action while the team's full profile feature is being built. */
 export function ProfileScreen({ onSignOut = signOut }: { onSignOut?: () => Promise<void> } = {}) {
@@ -26,8 +28,10 @@ export function ProfileScreen({ onSignOut = signOut }: { onSignOut?: () => Promi
   }
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <PageSignature title="Profile" />
+        <ProfileForm />
+        <FindPeople />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Sign out"
@@ -43,13 +47,13 @@ export function ProfileScreen({ onSignOut = signOut }: { onSignOut?: () => Promi
             {error}
           </Text>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
-  content: { paddingHorizontal: 20, paddingTop: 8, gap: 12 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 20 },
   button: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   action: { ...type.action, color: palette.primary },
   error: { ...type.caption, color: palette.red },
