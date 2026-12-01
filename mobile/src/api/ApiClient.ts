@@ -34,6 +34,7 @@ const KNOWN_CODES: ApiErrorCode[] = [
   'permission-denied',
   'invalid-argument',
   'not-found',
+  'already-exists',
   'aborted',
   'unavailable',
 ];

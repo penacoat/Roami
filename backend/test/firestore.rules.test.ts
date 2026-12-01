@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import {collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch} from "firebase/firestore";
+import {collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc, where, writeBatch} from "firebase/firestore";
 
 let env: RulesTestEnvironment;
 
@@ -257,6 +257,97 @@ describe("profiles", () => {
   it("blocks deleting a profile", async () => {
     await seed("users/alice", profile("alice"));
     await assertFails(deleteDoc(doc(as("alice"), "users/alice")));
+  });
+});
+
+describe("usernames", () => {
+  /** Claims the username and puts it on the user's profile in one batch, as the app does. */
+  const claim = (uid: string, username: string, freeing?: string) => {
+    const db = as(uid);
+    const batch = writeBatch(db);
+    batch.set(doc(db, `usernames/${username}`), {uid});
+    batch.set(doc(db, `users/${uid}`), {...profile(uid), username});
+    if (freeing) batch.delete(doc(db, `usernames/${freeing}`));
+    return batch.commit();
+  };
+  const seedWithUsername = async (uid: string, username: string) => {
+    await seed(`users/${uid}`, {...profile(uid), username});
+    await seed(`usernames/${username}`, {uid});
+  };
+
+  it("lets a user claim a free username along with their profile", async () => {
+    await seed("users/alice", profile("alice"));
+    await assertSucceeds(claim("alice", "alice_w"));
+  });
+  it("lets a new profile be created with a username", async () => {
+    await assertSucceeds(claim("alice", "alice_w"));
+  });
+  it("blocks badly formed usernames", async () => {
+    await seed("users/alice", profile("alice"));
+    for (const username of ["ab", "x".repeat(21), "Alice", "alice.w", "alice-w"]) {
+      await assertFails(claim("alice", username));
+    }
+  });
+  it("blocks taking someone else's username", async () => {
+    await seedWithUsername("bob", "bobby");
+    await seed("users/alice", profile("alice"));
+    await assertFails(claim("alice", "bobby"));
+    await assertFails(
+      setDoc(doc(as("alice"), "users/alice"), {...profile("alice"), username: "bobby"}),
+    );
+  });
+  it("blocks a profile username without a claim", async () => {
+    await seed("users/alice", profile("alice"));
+    await assertFails(
+      setDoc(doc(as("alice"), "users/alice"), {...profile("alice"), username: "unclaimed"}),
+    );
+  });
+  it("blocks claiming a username without putting it on your profile", async () => {
+    await seed("users/alice", profile("alice"));
+    await assertFails(setDoc(doc(as("alice"), "usernames/hoarded"), {uid: "alice"}));
+  });
+  it("blocks claiming a username for someone else or with extra fields", async () => {
+    await seed("users/alice", profile("alice"));
+    const db = as("alice");
+    const forBob = writeBatch(db);
+    forBob.set(doc(db, "usernames/alice_w"), {uid: "bob"});
+    forBob.set(doc(db, "users/alice"), {...profile("alice"), username: "alice_w"});
+    await assertFails(forBob.commit());
+    const extra = writeBatch(db);
+    extra.set(doc(db, "usernames/alice_w"), {uid: "alice", email: "a@example.com"});
+    extra.set(doc(db, "users/alice"), {...profile("alice"), username: "alice_w"});
+    await assertFails(extra.commit());
+  });
+  it("requires freeing the old username when changing it", async () => {
+    await seedWithUsername("alice", "old_name");
+    await assertFails(claim("alice", "new_name"));
+    await assertSucceeds(claim("alice", "new_name", "old_name"));
+  });
+  it("keeps the username when other profile fields change", async () => {
+    await seedWithUsername("alice", "alice_w");
+    await assertSucceeds(updateDoc(doc(as("alice"), "users/alice"), {bio: "Hi"}));
+  });
+  it("blocks deleting a username that is still in use, or someone else's", async () => {
+    await seedWithUsername("alice", "alice_w");
+    await assertFails(deleteDoc(doc(as("alice"), "usernames/alice_w")));
+    await assertFails(deleteDoc(doc(as("bob"), "usernames/alice_w")));
+  });
+  it("blocks changing a claim", async () => {
+    await seedWithUsername("alice", "alice_w");
+    await assertFails(setDoc(doc(as("alice"), "usernames/alice_w"), {uid: "alice", note: "x"}));
+  });
+  it("lets signed-in users check a username and search profiles by username", async () => {
+    await seedWithUsername("alice", "alice_w");
+    await assertSucceeds(getDoc(doc(as("bob"), "usernames/alice_w")));
+    await assertSucceeds(
+      getDocs(query(collection(as("bob"), "users"), where("username", ">=", "ali"), where("username", "<=", "ali\uf8ff"), orderBy("username"), limit(20))),
+    );
+  });
+  it("blocks signed-out users from usernames and profile search", async () => {
+    await seedWithUsername("alice", "alice_w");
+    const anon = env.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(anon, "usernames/alice_w")));
+    await assertFails(getDocs(query(collection(anon, "users"), where("username", ">=", "ali"))));
   });
 });
 

@@ -17,6 +17,7 @@ export type ReportId = string;
 
 export const COLLECTIONS = {
   users: 'users',
+  usernames: 'usernames',
   places: 'places',
   cityImports: 'cityImports',
   recommendations: 'recommendations',
@@ -51,6 +52,14 @@ export interface User {
   bio: string;
   interests: string[];
   createdAt: string;
+  // Lowercase a-z, 0-9 and _, 3 to 20 characters. Missing until the user picks
+  // one. Claimed through the usernames collection so no two users share it.
+  username?: string;
+}
+
+/** usernames/{username}: who owns a username. The document ID is the username. */
+export interface UsernameClaim {
+  uid: UserId;
 }
 
 export interface PlacePhoto {

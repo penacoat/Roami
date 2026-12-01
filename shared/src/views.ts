@@ -25,6 +25,8 @@ export interface PublicUser {
   name: string;
   bio: string;
   interests: string[];
+  /** Missing until the user picks one. */
+  username?: string;
 }
 
 export interface AuthorSummary {

@@ -137,13 +137,38 @@ service cloud.firestore {
       return v is string && v.size() <= limit;
     }
 
+    // Keep in step with USERNAME_PATTERN in mobile/src/services/ProfileService.ts.
+    function validUsername(name) {
+      return name is string && name.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    function usernamePath(name) {
+      return /databases/$(database)/documents/usernames/$(name);
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    // A profile username must be claimed by the same user in usernames/, in
+    // this write or before it. That claim is what keeps usernames unique.
     function validProfile(uid, d) {
-      return d.keys().hasOnly(['id', 'name', 'bio', 'interests', 'createdAt'])
+      return d.keys().hasOnly(['id', 'name', 'bio', 'interests', 'createdAt', 'username'])
         && d.id == uid
         && shortString(d.name, 60)
         && textUpTo(d.bio, 500)
         && d.interests is list && d.interests.size() <= 20
-        && d.createdAt is string;
+        && d.createdAt is string
+        && (!('username' in d)
+          || (validUsername(d.username) && getAfter(usernamePath(d.username)).data.uid == uid));
+    }
+
+    // Changing (or removing) a username must free the old one in the same write,
+    // so nobody can hold on to usernames they no longer use.
+    function freesOldUsername(before, after) {
+      return !('username' in before)
+        || before.username == after.get('username', null)
+        || !existsAfter(usernamePath(before.username));
     }
 
     function validSave(saveId, d) {
@@ -297,7 +322,24 @@ service cloud.firestore {
       allow create: if isUser(userId) && validProfile(userId, request.resource.data);
       allow update: if isUser(userId)
         && validProfile(userId, request.resource.data)
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && request.resource.data.createdAt == resource.data.createdAt
+        && freesOldUsername(resource.data, request.resource.data);
+    }
+
+    // Usernames: the document ID is the username and {uid} is its owner. Any
+    // signed-in user can check one. A claim is created only together with the
+    // owner's profile taking that username, and deleted only once the profile
+    // no longer uses it. Claims are never changed, so a taken username stays taken.
+    match /usernames/{username} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && validUsername(username)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(userPath(request.auth.uid)).data.get('username', null) == username;
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && getAfter(userPath(request.auth.uid)).data.get('username', null) != username;
     }
 
     // ---------- Places imported from OpenStreetMap ----------

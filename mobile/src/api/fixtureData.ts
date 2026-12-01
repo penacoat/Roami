@@ -16,8 +16,22 @@ export const OTHER_USERS: PublicUser[] = [
     name: 'Maya',
     bio: 'Exchange student. Loves live music.',
     interests: ['jazz', 'food'],
+    username: 'maya_travels',
   },
-  { id: 'u-jonas', name: 'Jonas', bio: 'Local. Coffee and parks.', interests: ['coffee', 'parks'] },
+  {
+    id: 'u-jonas',
+    name: 'Jonas',
+    bio: 'Local. Coffee and parks.',
+    interests: ['coffee', 'parks'],
+    username: 'jonas',
+  },
+  {
+    id: 'u-mateo',
+    name: 'Mateo',
+    bio: 'Grad student. Always looking for a good bakery.',
+    interests: ['food', 'museums'],
+    username: 'mateo_eats',
+  },
 ];
 
 const place = (
