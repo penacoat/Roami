@@ -1,5 +1,5 @@
 {
-  "name": "functions",
+  "name": "roami-backend",
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",

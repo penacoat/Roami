@@ -227,6 +227,8 @@ The iOS Simulator uses `127.0.0.1`; a physical phone needs the Mac's reachable n
 
 The app uses Firebase Authentication and Cloud Firestore directly through the Firebase client SDK. There is no separate HTTP application server in the app request path. `backend/` contains the seed script, tests, and TypeScript tooling. The project does not use Cloud Functions; the local flows and instructions here use only the Auth and Firestore emulators.
 
+**Why there are no Cloud Functions.** Deploying Cloud Functions needs a paid Firebase billing plan, which the project's $0 budget rules out. The server-side checks that a function would normally do live in `firestore.rules` instead: only the owner can read or change private data such as saves, notes, and trips; writes must match the expected fields and size limits (for example, a profile name is 1–60 characters); and only users with the `catalogEditor` claim can write to the shared place catalog. The rules are covered by the emulator test suite in `backend/test/`. `backend/` is a tooling package (seed script, rules tests, admin scripts), not a deployable server.
+
 The intended data path is:
 
 ```text
