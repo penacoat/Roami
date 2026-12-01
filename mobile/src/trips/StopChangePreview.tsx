@@ -4,7 +4,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { validateActivityOverlap } from '../logic/trips';
 import { activityName } from './daySchedule';
 import { itineraryStyles as styles } from './itineraryStyles';
-import { HoursWarning } from './StopInsights';
+import { HoursWarning, OpeningHoursWarning } from './StopInsights';
 import { formatTimeRange } from './stopTime';
 
 export type StopChange = {
@@ -18,6 +18,7 @@ export type StopChange = {
 export function StopChangePreview({
   change,
   hours,
+  startDate,
   stops,
   disabled,
   onCancel,
@@ -25,6 +26,7 @@ export function StopChangePreview({
 }: {
   change: StopChange;
   hours: Trip['dailyWindow'];
+  startDate?: string;
   stops: TripStopView[];
   disabled: boolean;
   onCancel: () => void;
@@ -59,6 +61,11 @@ export function StopChangePreview({
           <Text style={styles.muted}>Current · {summary(change.before)}</Text>
           <Text style={styles.text}>Proposed · {summary(change.after)}</Text>
           <HoursWarning stop={change.after} hours={hours} />
+          <OpeningHoursWarning
+            stop={change.after}
+            place={change.after.place}
+            startDate={startDate}
+          />
           {conflict && (
             <Text accessibilityRole="alert" style={styles.error}>
               {conflict}

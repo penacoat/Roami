@@ -5,7 +5,7 @@ import { itineraryChanges, planItinerary, type ItineraryPlan } from '../logic/it
 import { DEFAULT_VISIT_MINUTES } from '../logic/trips';
 import { itineraryDayLabel } from './itineraryDayLabel';
 import { itineraryStyles as styles } from './itineraryStyles';
-import { HoursWarning } from './StopInsights';
+import { HoursWarning, OpeningHoursWarning } from './StopInsights';
 import { formatTimeRange } from './stopTime';
 
 const strategies = ['earlier', 'later'] as const;
@@ -29,6 +29,11 @@ export function ItineraryOptions({
     .filter((place) => !excluded.includes(place.id))
     .map((place) => place.id);
   const names = new Map(view.candidates.map((place) => [place.id, place.name]));
+  const places = new Map(
+    [...view.stops.flatMap((stop) => (stop.place ? [stop.place] : [])), ...view.candidates].map(
+      (place) => [place.id, place],
+    ),
+  );
   const existing = new Map(view.stops.map((stop) => [stop.id, stop]));
   const hasUntimed = view.stops.some((stop) => !stop.isFixed && stop.startTime === null);
   const plan = plans[selected];
@@ -150,6 +155,11 @@ export function ItineraryOptions({
                         {stop.isFixed ? ' · Fixed' : stop.isRequired ? ' · Must-do' : ''}
                       </Text>
                       <HoursWarning stop={stop} hours={view.trip.dailyWindow} />
+                      <OpeningHoursWarning
+                        stop={stop}
+                        place={stop.placeId ? places.get(stop.placeId) : null}
+                        startDate={view.trip.startDate}
+                      />
                     </View>
                   );
                 })}
