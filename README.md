@@ -2,7 +2,7 @@
 
 Roami is an iOS mobile app built with React Native and Expo for social travel discovery and planning, aimed at university students exploring an unfamiliar city. Users can search for places, explore recommendations on a map, save places, and plan trips. Seattle is the seeded demo city; trusted catalog editors can trigger imports of other cities from OpenStreetMap in Explore.
 
-**Contents:** [Operational use cases](#operational-use-cases) · [Prerequisites](#prerequisites) · [Build](#build) · [Test](#test) · [Run](#run) · [Quick start](#quick-start) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture) · [Repository layout](#repository-layout) · [Version control/bug tracking/CI](#version-control-bug-tracking-and-ci) · [Team](#team)
+**Contents:** [Operational use cases](#operational-use-cases) · [Using the app](#using-the-app) · [Prerequisites](#prerequisites) · [Build](#build) · [Test](#test) · [Run](#run) · [Quick start](#quick-start) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture) · [Repository layout](#repository-layout) · [Version control/bug tracking/CI](#version-control-bug-tracking-and-ci) · [Team](#team)
 
 ## Operational use cases
 
@@ -53,6 +53,19 @@ Every app API call used in live mode has a registered handler in `registerServic
 Starting locations are label-only in the trip-creation UI; coordinates are optional in the shared model but not collected there. Walking preferences are persisted and displayed only; no routing, walking-time calculation, or enforcement is implemented.
 
 The local seed contains **2 users, 50 places, and 75 recommendations**. Coordinates are approximate sample pins; opening hours and walking times are unknown; recommendation text is illustrative, not user-submitted reviews. Sample postcards use illustrative photos. Seattle is the seeded catalog; other cities can be imported from OpenStreetMap. Fixture mode keeps app data in memory; use live mode with Firebase for persistence.
+
+## Using the app
+
+Once the app is running (see [Run](#run)), this walks through the main flow on an iPhone. The bottom tabs are Home, Explore, Postcards, Itineraries, Saved, and Profile.
+
+1. **Sign in.** Tap **Create account** and enter a name (up to 60 characters), an email, and a password of at least 6 characters. Tap **Show** to check the password. Later, use **Sign in**. If you forget your password, tap **Forgot password?** and then **Send reset link**. You stay signed in until you tap **Sign out** on the Profile tab.
+2. **Find and save a place.** In Explore, search for a Seattle place (for example, `coffee`), tap a pin to open its details, and save it. Tap Unsave to remove it again; Saved shows an **Undo** right after you remove a place.
+3. **Add a private note.** In Saved, open the place and use **Add a note**. Only you can see it.
+4. **Browse Postcards.** Open Postcards, flip a card, and tap **See place** to open that place in Explore. Use the Following filter to see only people you follow. From a place's details, **Write a postcard** lets you add your own recommendation.
+5. **Plan a trip.** In Itineraries, create a trip, add a saved place to a day, and set a time. Open the trip to view it by day, as a calendar, or on a map. Trips can be archived, restored, and deleted (the app asks you to confirm a delete).
+6. **Check Home.** Home shows your current or next trip and today's stops.
+
+**Not available yet:** editing your profile (the Profile tab only has Sign out), searching for other users, likes, comments, collections, reporting or blocking, and exporting a trip to a calendar app. Walking limits on a trip are saved and shown, but not enforced.
 
 ## Prerequisites
 
@@ -128,6 +141,52 @@ npx --yes firebase-tools@15.37.0 emulators:exec --only auth,firestore "npm --pre
 ```
 
 The `PERMISSION_DENIED` console warnings are expected. They come from tests that check the rules reject unauthorized writes.
+
+### Adding a test
+
+**Mobile tests** go in `mobile/__tests__/`, in a file named `<Name>.test.ts` (or `.test.tsx` for screens and components). They run on Jest with the `jest-expo` preset and need no emulator. A small example, `mobile/__tests__/myFeature.test.ts`:
+
+```ts
+import { expect, it } from '@jest/globals';
+
+import { formatMinutes } from '../src/trips/stopTime';
+
+it('shows midnight as 12:00am', () => {
+  expect(formatMinutes(0)).toBe('12:00am');
+});
+```
+
+Run only that file (the text after `--` matches file names):
+
+```bash
+npm --prefix mobile test -- myFeature
+```
+
+**Backend tests** go in `backend/test/`, in a file named `<name>.test.ts`. Jest only looks in that folder. A small example, `backend/test/myFeature.test.ts`:
+
+```ts
+import { requireFirestoreEmulatorHost } from "../src/scripts/seed";
+
+it("accepts the local Firestore emulator address", () => {
+  expect(
+    requireFirestoreEmulatorHost({ FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080" }),
+  ).toBe("127.0.0.1:8080");
+});
+
+it("refuses to run when the address is missing", () => {
+  expect(() => requireFirestoreEmulatorHost({})).toThrow(
+    "FIRESTORE_EMULATOR_HOST is not set",
+  );
+});
+```
+
+Run only that file:
+
+```bash
+npm --prefix backend run test:rules -- --runInBand test/myFeature.test.ts
+```
+
+**When you need an emulator:** only for tests that talk to Firestore or Auth, which are the rules and integration tests (`firestore.rules.test.ts`, `osmPlaces.rules.test.ts`, `recommendation-service.integration.test.ts`, `seed.integration.test.ts`). Run those inside `emulators:exec`, as shown above. Tests that only call your own code, such as all mobile tests and the backend seed unit tests, run by themselves. In mobile tests, mock Firebase instead of connecting to it.
 
 ## Run
 
