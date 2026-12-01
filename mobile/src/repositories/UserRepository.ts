@@ -53,6 +53,17 @@ export async function getUserNames(userIds: string[]): Promise<Map<string, strin
   return names;
 }
 
+/** Public profiles for these users, keyed by ID. Users without a profile are left out. */
+export async function getPublicUsers(userIds: string[]): Promise<Map<string, PublicUser>> {
+  const unique = [...new Set(userIds)].filter((id) => id.length > 0);
+  const snapshots = await Promise.all(unique.map((id) => getDoc(doc(db, USERS, id))));
+  const users = new Map<string, PublicUser>();
+  for (const snapshot of snapshots) {
+    if (snapshot.exists()) users.set(snapshot.id, toPublicUser(snapshot.id, snapshot.data()));
+  }
+  return users;
+}
+
 export async function getProfileById(userId: string): Promise<PublicUser | null> {
   const snapshot = await getDoc(doc(db, USERS, userId));
   return snapshot.exists() ? toPublicUser(snapshot.id, snapshot.data()) : null;

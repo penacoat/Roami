@@ -6,6 +6,15 @@ import { listPreparation, savePreparation, removePreparation } from './Preparati
 import { getFeed } from './DiscoveryService';
 import { getPlace, listPlaces, resolveCity } from './PlaceService';
 import { followUser, getFollowing, unfollowUser } from './FollowService';
+import { reportContent } from './ModerationService';
+import {
+  addComment,
+  deleteComment,
+  getLikes,
+  likeRecommendation,
+  listComments,
+  unlikeRecommendation,
+} from './SocialService';
 import {
   ensureProfile,
   getProfile,
@@ -61,6 +70,13 @@ export function registerServices(): void {
     getFeed,
     getFollowing,
     followUser,
+    likeRecommendation,
+    unlikeRecommendation,
+    getLikes,
+    listComments,
+    addComment,
+    deleteComment,
+    reportContent,
     unfollowUser,
     searchRecommendations,
     createRecommendation,

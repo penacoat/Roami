@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import {collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc, where, writeBatch} from "firebase/firestore";
+import {collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc, where, writeBatch} from "firebase/firestore";
 
 let env: RulesTestEnvironment;
 
@@ -877,6 +877,12 @@ describe("comments", () => {
     await assertFails(
       setDoc(doc(as("alice"), "comments/empty"), comment("empty", "alice", {text: ""})),
     );
+    await assertSucceeds(
+      setDoc(doc(as("alice"), "comments/long"), comment("long", "alice", {text: "x".repeat(2000)})),
+    );
+    await assertFails(
+      setDoc(doc(as("alice"), "comments/tooLong"), comment("tooLong", "alice", {text: "x".repeat(2001)})),
+    );
     await assertFails(
       setDoc(
         doc(as("alice"), "comments/extra"),
@@ -886,26 +892,78 @@ describe("comments", () => {
   });
 });
 
+describe("comment queries", () => {
+  it("allow listing a target's active comments, the query the app uses", async () => {
+    await seed("comments/a", comment("a", "alice"));
+    await seed("comments/h", comment("h", "alice", {moderationStatus: "hidden"}));
+    const active = query(
+      collection(as("bob"), "comments"),
+      where("targetType", "==", "place"),
+      where("targetId", "==", "p1"),
+      where("moderationStatus", "==", "active"),
+    );
+    const snapshot = await getDocs(active);
+    expect(snapshot.docs.map((d) => d.id)).toEqual(["a"]);
+  });
+
+  it("refuse a query that could return hidden comments", async () => {
+    await assertFails(
+      getDocs(
+        query(
+          collection(as("bob"), "comments"),
+          where("targetType", "==", "place"),
+          where("targetId", "==", "p1"),
+        ),
+      ),
+    );
+  });
+});
+
 describe("likes", () => {
   it("lets a user create and remove their own like on an active recommendation", async () => {
     const data = {userId: "bob", recommendationId: "recActive", createdAt: now};
-    await assertSucceeds(setDoc(doc(as("bob"), "likes/like1"), data));
-    await assertSucceeds(deleteDoc(doc(as("bob"), "likes/like1")));
+    await assertSucceeds(setDoc(doc(as("bob"), "likes/bob_recActive"), data));
+    await assertSucceeds(deleteDoc(doc(as("bob"), "likes/bob_recActive")));
+  });
+
+  it("requires the like ID to be userId_recommendationId", async () => {
+    const data = {userId: "bob", recommendationId: "recActive", createdAt: now};
+    await assertFails(setDoc(doc(as("bob"), "likes/like1"), data));
+    await assertFails(setDoc(doc(as("bob"), "likes/alice_recActive"), data));
+  });
+
+  it("blocks liking the same recommendation twice", async () => {
+    await seed("likes/bob_recActive", {userId: "bob", recommendationId: "recActive", createdAt: now});
+    await assertFails(
+      setDoc(doc(as("bob"), "likes/bob_recActive"), {
+        userId: "bob", recommendationId: "recActive", createdAt: now,
+      }),
+    );
+  });
+
+  it("lets signed-in users count a recommendation's likes, but not signed-out users", async () => {
+    await seed("likes/alice_recActive", {userId: "alice", recommendationId: "recActive", createdAt: now});
+    await seed("likes/carol_recActive", {userId: "carol", recommendationId: "recActive", createdAt: now});
+    const likesFor = (db: ReturnType<typeof as>) =>
+      query(collection(db, "likes"), where("recommendationId", "==", "recActive"));
+    const counted = await getCountFromServer(likesFor(as("bob")));
+    expect(counted.data().count).toBe(2);
+    await assertFails(getCountFromServer(likesFor(env.unauthenticatedContext().firestore())));
   });
 
   it("blocks likes for inactive or missing recommendations and likes as another user", async () => {
     await assertFails(
-      setDoc(doc(as("bob"), "likes/removed"), {
+      setDoc(doc(as("bob"), "likes/bob_recRemoved"), {
         userId: "bob", recommendationId: "recRemoved", createdAt: now,
       }),
     );
     await assertFails(
-      setDoc(doc(as("bob"), "likes/missing"), {
+      setDoc(doc(as("bob"), "likes/bob_missing"), {
         userId: "bob", recommendationId: "missing", createdAt: now,
       }),
     );
     await assertFails(
-      setDoc(doc(as("bob"), "likes/forAlice"), {
+      setDoc(doc(as("bob"), "likes/alice_recActive"), {
         userId: "alice", recommendationId: "recActive", createdAt: now,
       }),
     );
@@ -1148,13 +1206,14 @@ describe("Task 8 read policies", () => {
     await assertSucceeds(getDoc(doc(as("alice"), "collections/private")));
   });
 
-  it("keeps visits, rankings, and likes owner-only", async () => {
+  it("keeps visits and rankings owner-only, and likes readable to signed-in users", async () => {
     await assertSucceeds(getDoc(doc(as("alice"), "visits/v1")));
     await assertFails(getDoc(doc(as("bob"), "visits/v1")));
     await assertSucceeds(getDoc(doc(as("alice"), "rankings/alice_coffee")));
     await assertFails(getDoc(doc(as("bob"), "rankings/alice_coffee")));
     await assertSucceeds(getDoc(doc(as("alice"), "likes/alice_like")));
-    await assertFails(getDoc(doc(as("bob"), "likes/alice_like")));
+    await assertSucceeds(getDoc(doc(as("bob"), "likes/alice_like")));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "likes/alice_like")));
   });
 
   it("lets either participant read a follow, but not unrelated users", async () => {

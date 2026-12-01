@@ -228,7 +228,7 @@ service cloud.firestore {
         && d.authorId == authorId
         && d.targetType in ['recommendation', 'place']
         && shortString(d.targetId, 200)
-        && d.text is string && d.text.size() > 0
+        && d.text is string && d.text.size() > 0 && d.text.size() <= 2000
         && (d.parentCommentId == null || shortString(d.parentCommentId, 200))
         && d.isQuestion is bool
         && (d.replyPlaceId == null || shortString(d.replyPlaceId, 200))
@@ -500,10 +500,13 @@ service cloud.firestore {
       allow delete: if isUser(resource.data.userId);
     }
 
+    // Likes are public to signed-in users so the app can count them. The ID is
+    // userId_recommendationId, which allows one like per user and recommendation.
     match /likes/{id} {
-      allow read: if isUser(resource.data.userId);
+      allow read: if signedIn();
       allow create: if signedIn()
         && validLike(request.resource.data)
+        && id == request.resource.data.userId + '_' + request.resource.data.recommendationId
         && exists(/databases/$(database)/documents/recommendations/$(request.resource.data.recommendationId))
         && get(/databases/$(database)/documents/recommendations/$(request.resource.data.recommendationId)).data.moderationStatus == 'active';
       allow delete: if isUser(resource.data.userId);

@@ -1,7 +1,7 @@
 // SAMPLE DATA ONLY. Names are real Seattle places, but the hours, descriptions,
 // and authors are made up so the UI has something to show.
 import { PLACE_PHOTOS } from '../components/recommendations/placePhotos';
-import type { PlaceSummary, PublicUser, RecommendationView } from '@roami/shared';
+import type { CommentView, PlaceSummary, PublicUser, RecommendationView } from '@roami/shared';
 
 export const ME: PublicUser = {
   id: 'fixture-user',
@@ -138,4 +138,52 @@ export const RECOMMENDATIONS: RecommendationView[] = [
     'live music',
     'dinner',
   ]),
+];
+
+/** Likes by other sample users, so cards show counts in preview. */
+export const SAMPLE_LIKES: { userId: string; recommendationId: string }[] = [
+  { userId: 'u-maya', recommendationId: 'r2' },
+  { userId: 'u-jonas', recommendationId: 'r1' },
+  { userId: 'u-mateo', recommendationId: 'r1' },
+  { userId: 'u-mateo', recommendationId: 'r2' },
+];
+
+/** Sample comments: a question on a place and a short thread on a recommendation. */
+export const SAMPLE_COMMENTS: CommentView[] = [
+  {
+    id: 'c1',
+    targetType: 'recommendation',
+    targetId: 'r1',
+    author: { id: 'u-jonas', name: 'Jonas', username: 'jonas' },
+    text: 'Is there a cover charge on weekends?',
+    parentCommentId: null,
+    isQuestion: true,
+    replyPlace: null,
+    isMine: false,
+    createdAt: '2026-11-20T19:00:00.000Z',
+  },
+  {
+    id: 'c2',
+    targetType: 'recommendation',
+    targetId: 'r1',
+    author: { id: 'u-maya', name: 'Maya', username: 'maya_travels' },
+    text: 'Usually $10 after 8pm. Free before that.',
+    parentCommentId: 'c1',
+    isQuestion: false,
+    replyPlace: null,
+    isMine: false,
+    createdAt: '2026-11-20T19:30:00.000Z',
+  },
+  {
+    id: 'c3',
+    targetType: 'place',
+    targetId: 'p-pike',
+    author: { id: 'u-mateo', name: 'Mateo', username: 'mateo_eats' },
+    text: 'Any good bakery nearby that is less crowded?',
+    parentCommentId: null,
+    isQuestion: true,
+    replyPlace: null,
+    isMine: false,
+    createdAt: '2026-11-21T17:00:00.000Z',
+  },
 ];
