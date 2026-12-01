@@ -2,7 +2,7 @@
 
 ### 1. Install the tools (one time)
 
-1. **Node.js** (LTS version) from [nodejs.org](https://nodejs.org). This also installs npm.
+1. **Node.js 24** from [nodejs.org](https://nodejs.org) (the download page lets you pick a version; the newest or "LTS" release may be a different major version). This also installs npm. The project, CI, and `backend/package.json` all use Node 24.
 2. **Git** from [git-scm.com](https://git-scm.com). Check with `git --version` in Terminal.
 3. **VS Code** from [code.visualstudio.com](https://code.visualstudio.com).
 4. **Expo Go** on your iPhone, from the App Store (developer: 650 Industries, Inc.). Keep it updated: it only opens projects that match its SDK version, and this project uses the latest SDK (currently 58).
@@ -71,7 +71,7 @@ They never touch the real Firebase project's data, and they need no paid plan.
    - Check: `java -version`
    - If it's missing or older, install it with `brew install --cask temurin`, or download
      a JDK from [adoptium.net](https://adoptium.net). Open a new terminal tab afterward.
-2. **Node 20 or newer.** Check with `node -v`.
+2. **Node 24.** Check with `node -v`; it should print `v24.x`.
 3. **Firebase CLI.**
    - Check: `firebase --version`
    - If it's missing: `npm install -g firebase-tools`
