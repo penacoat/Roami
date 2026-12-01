@@ -1,4 +1,5 @@
 import type {
+  CommentId,
   PlaceId,
   PlacePhoto,
   KnownCost,
@@ -32,6 +33,23 @@ export interface PublicUser {
 export interface AuthorSummary {
   id: UserId;
   name: string;
+}
+
+/**
+ * A comment as the app shows it. Replies have the parent's ID in
+ * parentCommentId. author is null if the author's profile is missing.
+ */
+export interface CommentView {
+  id: CommentId;
+  targetType: 'recommendation' | 'place';
+  targetId: string;
+  author: (AuthorSummary & { username?: string }) | null;
+  text: string;
+  parentCommentId: CommentId | null;
+  isQuestion: boolean;
+  replyPlace: PlaceSummary | null; // the place a reply points to, if any
+  isMine: boolean;
+  createdAt: string;
 }
 
 export interface CityLocation {

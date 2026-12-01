@@ -171,6 +171,13 @@ function checkRead(ref: DocRef, data: Data | undefined) {
     case 'savedPlaces':
       if (ref.id.split('_')[0] !== uid) throw deny('saved places are private');
       return;
+    case 'likes':
+      return;
+    case 'comments':
+      if (data && data.moderationStatus !== 'active' && data.authorId !== uid) {
+        throw deny('comment is not active');
+      }
+      return;
     default:
       throw deny(`no read rule for ${ref.collection} in the fake`);
   }
@@ -199,6 +206,13 @@ function checkQuery(q: Query) {
       return;
     case 'savedPlaces':
       if (eq('userId')?.value !== uid) throw deny('saved place queries need where userId == me');
+      return;
+    case 'likes':
+      return;
+    case 'comments':
+      if (eq('moderationStatus')?.value !== 'active') {
+        throw deny("comment queries need where moderationStatus == 'active'");
+      }
       return;
     default:
       throw deny(`no list rule for ${q.collection} in the fake`);
@@ -455,6 +469,96 @@ function checkWrite(
     return;
   }
 
+  if (collectionName === 'likes') {
+    if (!next) {
+      if (!previous || previous.userId !== uid) throw deny('only the owner can remove a like');
+      return;
+    }
+    if (previous) throw deny('likes cannot be changed');
+    if (!sameKeys(next, ['userId', 'recommendationId', 'createdAt'])) {
+      throw deny(`like fields ${Object.keys(next).join(',')}`);
+    }
+    if (next.userId !== uid) throw deny('you can only like as yourself');
+    if (id !== `${String(next.userId)}_${String(next.recommendationId)}`) {
+      throw deny('like ID must be userId_recommendationId');
+    }
+    const rec = before.get(`recommendations/${String(next.recommendationId)}`);
+    if (!rec || rec.moderationStatus !== 'active') throw deny('recommendation must be active');
+    return;
+  }
+
+  if (collectionName === 'comments') {
+    if (!next) {
+      if (!previous || previous.authorId !== uid)
+        throw deny('only the author can delete a comment');
+      return;
+    }
+    if (previous) throw deny('comment edits are not used by the app');
+    const fields = [
+      'id',
+      'authorId',
+      'targetType',
+      'targetId',
+      'text',
+      'parentCommentId',
+      'isQuestion',
+      'replyPlaceId',
+      'moderationStatus',
+      'createdAt',
+    ];
+    if (!sameKeys(next, fields)) throw deny(`comment fields ${Object.keys(next).join(',')}`);
+    if (next.id !== id || next.authorId !== uid)
+      throw deny('comment must be yours with a matching ID');
+    if (next.moderationStatus !== 'active') throw deny('new comments must be active');
+    const text = next.text;
+    if (typeof text !== 'string' || text.length < 1 || text.length > 2000) throw deny('bad text');
+    if (typeof next.isQuestion !== 'boolean') throw deny('isQuestion must be a bool');
+    const target =
+      next.targetType === 'place'
+        ? before.get(`places/${String(next.targetId)}`)
+        : next.targetType === 'recommendation'
+          ? before.get(`recommendations/${String(next.targetId)}`)
+          : undefined;
+    if (!target || (next.targetType === 'recommendation' && target.moderationStatus !== 'active')) {
+      throw deny('comment target must exist and be active');
+    }
+    if (next.parentCommentId !== null) {
+      const parent = before.get(`comments/${String(next.parentCommentId)}`);
+      if (!parent || parent.moderationStatus !== 'active') throw deny('parent must be active');
+    }
+    if (next.replyPlaceId !== null && !before.has(`places/${String(next.replyPlaceId)}`)) {
+      throw deny('reply place must exist');
+    }
+    return;
+  }
+
+  if (collectionName === 'reports') {
+    if (!next || previous) throw deny('reports can only be created');
+    const fields = [
+      'id',
+      'reporterId',
+      'contentType',
+      'contentId',
+      'reason',
+      'status',
+      'reviewedBy',
+      'createdAt',
+    ];
+    if (Object.keys(next).some((k) => !fields.includes(k))) {
+      throw deny(`report fields ${Object.keys(next).join(',')}`);
+    }
+    if (next.id !== id || next.reporterId !== uid) throw deny('report must be yours');
+    if (!['recommendation', 'comment', 'user'].includes(String(next.contentType))) {
+      throw deny('bad contentType');
+    }
+    const reason = next.reason;
+    if (typeof reason !== 'string' || reason.length < 1 || reason.length > 500) {
+      throw deny('bad reason');
+    }
+    if (next.status !== 'open' || next.reviewedBy !== null) throw deny('reports start open');
+    return;
+  }
+
   throw deny(`no write rule for ${collectionName} in the fake`);
 }
 
@@ -568,6 +672,14 @@ export const firestoreModule = {
   },
   async setDoc(ref: DocRef, data: Data) {
     commit(new Map([[ref.path, structuredClone(data)]]));
+  },
+  async deleteDoc(ref: DocRef) {
+    commit(new Map([[ref.path, null]]));
+  },
+  /** Counts matching documents. Like Firestore, it needs the same permission as the query. */
+  async getCountFromServer(q: Query) {
+    const { docs } = await firestoreModule.getDocs(q);
+    return { data: () => ({ count: docs.length }) };
   },
   async runTransaction<T>(_db: unknown, update: (tx: unknown) => Promise<T>): Promise<T> {
     const writes = new Map<string, Data | null>();

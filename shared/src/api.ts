@@ -1,4 +1,5 @@
 import type {
+  CommentId,
   KnownCost,
   PlaceId,
   PreparationTask,
@@ -12,6 +13,7 @@ import type {
 } from './models';
 import type {
   CityLocation,
+  CommentView,
   CityMatch,
   PlaceSummary,
   PublicUser,
@@ -164,6 +166,79 @@ export interface UnfollowUserRequest {
 
 export interface UnfollowUserResponse {
   unfollowed: true;
+}
+
+// Likes. Liking twice or unliking something you haven't liked is not an error.
+export interface LikeRecommendationRequest {
+  recommendationId: RecommendationId;
+}
+export interface LikeRecommendationResponse {
+  liked: true;
+}
+export interface UnlikeRecommendationResponse {
+  unliked: true;
+}
+
+/** Like counts for up to 50 recommendations, e.g. the cards on screen. */
+export interface GetLikesRequest {
+  recommendationIds: RecommendationId[];
+}
+export interface LikeSummary {
+  count: number;
+  likedByMe: boolean;
+}
+export interface GetLikesResponse {
+  /** Keyed by recommendation ID. Every requested ID is present. */
+  likes: Record<RecommendationId, LikeSummary>;
+}
+
+// Comments on a recommendation or a place. A reply sets parentCommentId to the
+// comment it answers; isQuestion marks a question about a place.
+export interface ListCommentsRequest {
+  targetType: 'recommendation' | 'place';
+  targetId: string;
+}
+export interface ListCommentsResponse {
+  /** Active comments and replies, oldest first. */
+  comments: CommentView[];
+}
+
+/**
+ * Text is trimmed and must be 1 to 2000 characters. Fails with 'not-found' if
+ * the recommendation, place, parent comment or reply place doesn't exist (or
+ * was removed). A reply must be on the same recommendation or place as its parent.
+ */
+export interface AddCommentRequest {
+  targetType: 'recommendation' | 'place';
+  targetId: string;
+  text: string;
+  parentCommentId?: CommentId | null;
+  isQuestion?: boolean;
+  replyPlaceId?: PlaceId | null;
+}
+export interface AddCommentResponse {
+  comment: CommentView;
+}
+
+/** Deletes one of your own comments. Replies to it stay. */
+export interface DeleteCommentRequest {
+  commentId: CommentId;
+}
+export interface DeleteCommentResponse {
+  deleted: true;
+}
+
+/**
+ * Reports a recommendation, comment or user for review. The reason is trimmed
+ * and must be 1 to 500 characters. Reports can't be read back from the app.
+ */
+export interface ReportContentRequest {
+  contentType: 'recommendation' | 'comment' | 'user';
+  contentId: string;
+  reason: string;
+}
+export interface ReportContentResponse {
+  reported: true;
 }
 
 export interface SearchRecommendationsRequest {
@@ -439,6 +514,19 @@ export interface ApiContract {
   getFeed: { request: GetFeedRequest; response: GetFeedResponse };
   getFollowing: { request: Record<string, never>; response: GetFollowingResponse };
   followUser: { request: FollowUserRequest; response: FollowUserResponse };
+  likeRecommendation: {
+    request: LikeRecommendationRequest;
+    response: LikeRecommendationResponse;
+  };
+  unlikeRecommendation: {
+    request: LikeRecommendationRequest;
+    response: UnlikeRecommendationResponse;
+  };
+  getLikes: { request: GetLikesRequest; response: GetLikesResponse };
+  listComments: { request: ListCommentsRequest; response: ListCommentsResponse };
+  addComment: { request: AddCommentRequest; response: AddCommentResponse };
+  deleteComment: { request: DeleteCommentRequest; response: DeleteCommentResponse };
+  reportContent: { request: ReportContentRequest; response: ReportContentResponse };
   unfollowUser: { request: UnfollowUserRequest; response: UnfollowUserResponse };
   searchRecommendations: {
     request: SearchRecommendationsRequest;

@@ -2,6 +2,7 @@
 // edit shows up in later calls until the app reloads. The search here is a
 // simple stand-in: the real SearchMatcher replaces it.
 import type {
+  CommentView,
   MatchReason,
   PlaceSummary,
   PreparationTask,
@@ -19,7 +20,14 @@ import type {
 } from '@roami/shared';
 
 import { searchCities } from '../cities/citySearch';
-import { ME, OTHER_USERS, PLACES, RECOMMENDATIONS } from './fixtureData';
+import {
+  ME,
+  OTHER_USERS,
+  PLACES,
+  RECOMMENDATIONS,
+  SAMPLE_COMMENTS,
+  SAMPLE_LIKES,
+} from './fixtureData';
 import { ApiError, type ApiHandlers } from './types';
 import { pageAfter } from '../logic/feedPaging';
 import { journalView, validateRanking } from '../logic/journal';
@@ -64,6 +72,8 @@ let tasks = new Map<string, PreparationTask>();
 let visits = new Map<string, Visit>();
 let rankings = new Map<string, Ranking>();
 let follows = new Set<string>();
+let likes = new Set<string>(); // userId:recommendationId
+let comments: CommentView[] = [];
 
 /** Puts the fixtures back to their starting state (used by tests). */
 export function resetFixtures(): void {
@@ -77,6 +87,8 @@ export function resetFixtures(): void {
   visits = new Map();
   rankings = new Map();
   follows = new Set();
+  likes = new Set(SAMPLE_LIKES.map((like) => `${like.userId}:${like.recommendationId}`));
+  comments = SAMPLE_COMMENTS.map((comment) => ({ ...comment }));
 }
 resetFixtures();
 
@@ -776,10 +788,108 @@ const personalHandlers: Pick<
   },
 };
 
+function requireFixtureRec(id: string): void {
+  if (!allRecs().some((r) => r.id === id)) {
+    throw new ApiError('not-found', 'This recommendation is no longer available.');
+  }
+}
+
+const socialHandlers: Pick<
+  ApiHandlers,
+  | 'likeRecommendation'
+  | 'unlikeRecommendation'
+  | 'getLikes'
+  | 'listComments'
+  | 'addComment'
+  | 'deleteComment'
+  | 'reportContent'
+> = {
+  async likeRecommendation({ recommendationId }) {
+    await delay();
+    requireFixtureRec(recommendationId);
+    likes.add(`${profile.id}:${recommendationId}`);
+    return { liked: true };
+  },
+
+  async unlikeRecommendation({ recommendationId }) {
+    await delay();
+    likes.delete(`${profile.id}:${recommendationId}`);
+    return { unliked: true };
+  },
+
+  async getLikes({ recommendationIds }) {
+    await delay();
+    const entries = [...new Set(recommendationIds)].map((id) => {
+      const count = [...likes].filter((pair) => pair.split(':')[1] === id).length;
+      return [id, { count, likedByMe: likes.has(`${profile.id}:${id}`) }] as const;
+    });
+    return { likes: Object.fromEntries(entries) };
+  },
+
+  async listComments({ targetType, targetId }) {
+    await delay();
+    const found = comments
+      .filter((c) => c.targetType === targetType && c.targetId === targetId)
+      .map((c) => ({ ...c, isMine: c.author?.id === profile.id }));
+    return clone({ comments: found });
+  },
+
+  async addComment(request) {
+    await delay();
+    const text = request.text.trim();
+    if (text.length === 0) throw new ApiError('invalid-argument', 'Write a comment first.');
+    if (text.length > 2000) {
+      throw new ApiError('invalid-argument', 'Comments can be at most 2000 characters.');
+    }
+    if (request.targetType === 'recommendation') requireFixtureRec(request.targetId);
+    const parentCommentId = request.parentCommentId ?? null;
+    if (parentCommentId && !comments.some((c) => c.id === parentCommentId)) {
+      throw new ApiError('not-found', 'The comment you are replying to is no longer available.');
+    }
+    const comment: CommentView = {
+      id: nextId('c-new-'),
+      targetType: request.targetType,
+      targetId: request.targetId,
+      author: {
+        id: profile.id,
+        name: profile.name,
+        ...(profile.username ? { username: profile.username } : {}),
+      },
+      text,
+      parentCommentId,
+      isQuestion: request.isQuestion ?? false,
+      replyPlace: request.replyPlaceId ? getPlace(request.replyPlaceId) : null,
+      isMine: true,
+      createdAt: nowIso(),
+    };
+    comments.push(comment);
+    return clone({ comment });
+  },
+
+  async deleteComment({ commentId }) {
+    await delay();
+    const comment = comments.find((c) => c.id === commentId);
+    if (!comment) throw new ApiError('not-found', 'This comment no longer exists.');
+    if (comment.author?.id !== profile.id) {
+      throw new ApiError('permission-denied', 'You can only delete your own comments.');
+    }
+    comments = comments.filter((c) => c.id !== commentId);
+    return { deleted: true };
+  },
+
+  async reportContent({ reason }) {
+    await delay();
+    if (reason.trim().length === 0)
+      throw new ApiError('invalid-argument', 'Tell us what is wrong.');
+    return { reported: true };
+  },
+};
+
 export const fixtureHandlers: ApiHandlers = {
   // City geography stays real in preview; sample places remain separate.
   searchCities,
   ...discoveryHandlers,
   ...tripHandlers,
   ...personalHandlers,
+  ...socialHandlers,
 };
