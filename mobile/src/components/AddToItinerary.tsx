@@ -20,7 +20,7 @@ import { tripDays, formatDate } from '../trips/tripDraft';
 import { itineraryDayLabel } from '../trips/itineraryDayLabel';
 import { itineraryStyles as styles } from '../trips/itineraryStyles';
 import { DEFAULT_END, DEFAULT_START, formatTimeRange, rangeFromMinutes } from '../trips/stopTime';
-import { HoursWarning } from '../trips/StopInsights';
+import { HoursWarning, OpeningHoursWarning } from '../trips/StopInsights';
 import { TimeRangePicker } from '../trips/TimeRangePicker';
 
 export function AddToItinerary({
@@ -317,7 +317,18 @@ export function AddToItinerary({
                       </Pressable>
                     )}
                     {draftTime?.ok && (
-                      <HoursWarning stop={draftTime} hours={selected.trip.dailyWindow} />
+                      <>
+                        <HoursWarning stop={draftTime} hours={selected.trip.dailyWindow} />
+                        <OpeningHoursWarning
+                          stop={{
+                            startTime: draftTime.startTime,
+                            visitMinutes: draftTime.visitMinutes,
+                            day,
+                          }}
+                          place={place}
+                          startDate={selected.trip.startDate}
+                        />
+                      </>
                     )}
                     {timeError !== '' && (
                       <Text accessibilityRole="alert" style={styles.error}>

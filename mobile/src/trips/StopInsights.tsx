@@ -1,6 +1,7 @@
-import type { Trip, TripStopView } from '@roami/shared';
+import type { PlaceSummary, Trip, TripStop, TripStopView } from '@roami/shared';
 import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { checkOpeningHours, tripDayDate } from '../logic/openingHours';
 import { outsidePlanningHours, type describeDayStops } from '../logic/stopDetails';
 import { minutesOfDay } from '../logic/trips';
 import { activityName, formatDuration } from './daySchedule';
@@ -24,7 +25,45 @@ export function HoursWarning({
   );
 }
 
-export function StopInsights({ entry, hours }: { entry: Insights; hours: Trip['dailyWindow'] }) {
+/**
+ * Warns when a visit falls outside the place's listed opening hours. Shows
+ * nothing when the hours are missing or in a format we can't read, so unknown
+ * hours are never presented as closed. A warning only: the stop still saves.
+ */
+export function OpeningHoursWarning({
+  stop,
+  place,
+  startDate,
+}: {
+  stop: Pick<TripStop, 'day' | 'startTime' | 'visitMinutes'>;
+  place: Pick<PlaceSummary, 'name' | 'openingHours'> | null | undefined;
+  startDate: string | undefined;
+}) {
+  if (!place || !startDate) return null;
+  const check = checkOpeningHours(
+    place.openingHours,
+    tripDayDate(startDate, stop.day),
+    stop.startTime,
+    stop.visitMinutes,
+  );
+  if (check.status !== 'closed') return null;
+  return (
+    <Text accessibilityLiveRegion="polite" style={styles.error}>
+      {place.name} may be closed then: {check.reason.charAt(0).toLowerCase()}
+      {check.reason.slice(1)}. Listed hours · {place.openingHours}
+    </Text>
+  );
+}
+
+export function StopInsights({
+  entry,
+  hours,
+  startDate,
+}: {
+  entry: Insights;
+  hours: Trip['dailyWindow'];
+  startDate?: string;
+}) {
   const { stop, previous, walking, straightLine } = entry;
   const cost = stop.cost ?? stop.place?.cost;
   const gap =
@@ -43,6 +82,7 @@ export function StopInsights({ entry, hours }: { entry: Insights; hours: Trip['d
   return (
     <View style={{ gap: 4 }}>
       <HoursWarning stop={stop} hours={hours} />
+      <OpeningHoursWarning stop={stop} place={stop.place} startDate={startDate} />
       {previous && (
         <Text style={styles.muted}>
           {walking === null

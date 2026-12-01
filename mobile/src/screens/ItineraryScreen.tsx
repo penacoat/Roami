@@ -566,6 +566,7 @@ export function ItineraryScreen({
                   key={day}
                   stops={stops}
                   hours={view.trip.dailyWindow}
+                  startDate={view.trip.startDate}
                   onList={() => setMode('list')}
                 />
               ) : mode === 'calendar' ? (
@@ -608,6 +609,7 @@ export function ItineraryScreen({
                         <StopInsights
                           entry={insights.get(stop.id)!}
                           hours={view.trip.dailyWindow}
+                          startDate={view.trip.startDate}
                         />
                         {canEdit && (
                           <>
@@ -916,6 +918,7 @@ export function ItineraryScreen({
               <StopChangePreview
                 change={proposal}
                 hours={view.trip.dailyWindow}
+                startDate={view.trip.startDate}
                 stops={view.stops}
                 disabled={pending}
                 onCancel={() => setProposal(null)}

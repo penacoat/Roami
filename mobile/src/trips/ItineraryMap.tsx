@@ -12,10 +12,12 @@ import { tripTheme } from './tripTheme';
 export function ItineraryMap({
   stops,
   hours,
+  startDate,
   onList,
 }: {
   stops: TripStopView[];
   hours: Trip['dailyWindow'];
+  startDate?: string;
   onList: () => void;
 }) {
   const map = useRef<MapView>(null);
@@ -139,7 +141,7 @@ export function ItineraryMap({
                 ? ' · Must-do'
                 : ''}
           </Text>
-          <StopInsights entry={selectedEntry} hours={hours} />
+          <StopInsights entry={selectedEntry} hours={hours} startDate={startDate} />
           <Pressable accessibilityRole="button" style={controls.button} onPress={onList}>
             <Text style={controls.buttonText}>Show in day list</Text>
           </Pressable>
