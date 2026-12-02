@@ -2,7 +2,7 @@
 
 Roami is an iOS mobile app built with React Native and Expo for social travel discovery and planning, aimed at university students exploring an unfamiliar city. Users can search for places, explore recommendations on a map, save places, and plan trips. Seattle is the seeded demo city; trusted catalog editors can trigger imports of other cities from OpenStreetMap in Explore.
 
-**Contents:** [Operational use cases](#operational-use-cases) · [Using the app](#using-the-app) · [Prerequisites](#prerequisites) · [Build](#build) · [Test](#test) · [Run](#run) · [Quick start](#quick-start) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture) · [Repository layout](#repository-layout) · [Version control/bug tracking/CI](#version-control-bug-tracking-and-ci) · [Team](#team)
+**Contents:** [Operational use cases](#operational-use-cases) · [Using the app](#using-the-app) · [Known limitations](#known-limitations) · [Prerequisites](#prerequisites) · [Build](#build) · [Test](#test) · [Run](#run) · [Quick start](#quick-start) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture) · [Repository layout](#repository-layout) · [Version control/bug tracking/CI](#version-control-bug-tracking-and-ci) · [Team](#team)
 
 ## Operational use cases
 
@@ -10,34 +10,39 @@ These are the user flows wired from the app to Firebase. Follow the [Run](#run) 
 
 | Use case                                                       | Status                                                                                                                                                                                                                                                                                                   | How to see it work                                                                                                     |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Sign up/sign in, persist the session, and sign out             | **Operational.** The auth screen uses Firebase Authentication. After sign-up, or on sign-in without a username, users must choose one before entering the app. Profile and username writes go through `callApi` and the profile service to Firestore.                                                                 | Start the local emulators and app below, create an account, and check Authentication and Firestore in the Emulator UI. |
-| Explore places, search recommendations, and open place details | **Operational.** Explore loads the shared catalog, ranks search results, and supports category and saved-only filters. Importing or refreshing OSM cities is restricted to accounts with the trusted `catalogEditor` claim; all signed-in users can read seeded/imported places. Place details include active recommendations. | In Explore, search for a place or recommendation (for example, `jazz`), change category/saved filters, and open a pin. |
+| Sign up/sign in, persist the session, and sign out             | **Operational.** The auth screen uses Firebase Authentication. After sign-up, or on sign-in without a username, users must choose a unique username before entering the app. Profile and username writes go through `callApi` and the profile service to Firestore. | Start the local emulators and app below, create an account, and check Authentication and Firestore in the Emulator UI. |
+| Explore places, search recommendations, and open place details | **Operational.** Explore searches the shared catalog and active recommendations. Recommendation ranking puts exact matches before broader matches, then favors more exact terms and more total matched terms; likes do not affect it. Catalog imports require the trusted `catalogEditor` claim. | In Explore, search for a place or recommendation (for example, `jazz`), change category/saved filters, and open a pin. |
 | Save and unsave a place or recommendation                      | **Operational.** Explore and Saved use live Firestore-backed save services. Saved lets users add, edit, and clear private notes.                                                                                                                                                                        | Save a place or recommendation from Explore, then open Saved. Unsave from either screen.                               |
 | Browse recommendation postcards                                | **Operational.** The Postcards tab reads the live feed for the selected city; cards can be flipped and “See place” opens the matching Explore details. Saving a recommendation is available from the details view.                                                                                       | Open Postcards, choose a city, flip a card, tap See place, then inspect or save the recommendation.                    |
-| Browse an author's profile and postcards                       | **Operational.** Public profiles show active postcards with tag counts and a single-tag filter.                                                                                                                                                                                                           | Tap an author in Postcards, recommendation search results, or place details.                                          |
-| Follow contributors and browse their recommendations           | **Operational.** Signed-in users can follow/unfollow postcard authors; the Following feed includes only followed contributors' recommendations for the selected city. Users cannot follow themselves.                                                                                                    | Open Postcards, select Following, then follow or unfollow a contributor from a card.                                   |
+| Browse an author's profile and postcards                       | **Operational.** Public profiles show active postcards with tag counts and a single-tag filter. Tapping your own name opens your Profile instead. | Tap an author's name or avatar in Postcards (including Following), or their name in search results or place details. |
+| Follow contributors and browse their recommendations           | **Operational.** Signed-in users can follow/unfollow postcard authors; the Following feed includes only followed contributors' recommendations for the selected city. Users cannot follow themselves.                                                                                                    | Follow a contributor from an Everyone card or Find People, then select Following in Postcards. |
 | Create trips and manage itineraries                            | **Operational.** Itineraries lists trips and starts trip creation. Create trips with dates and daily hours, plus optional starting locations and walking limits; open an itinerary by day, calendar, or map; add places or fixed activities; compare options; set times; move/reorder or remove stops; archive and restore trips. Legacy trips without preferences remain supported. | Create a trip from Itineraries, add catalog places, create a fixed activity, and archive/restore a trip.               |
-| Set trip starting point and walking preference                 | **Operational as stored preferences.** Trip creation accepts a label-only starting location and a maximum walking distance or duration; the itinerary displays them. Optional coordinates are supported by the model/API, not collected in UI. Walking routes and limits are not calculated or enforced. | Create a trip with a starting location and/or walking preference, then view its itinerary.                             |
+| Set trip starting point and walking preference                 | **Operational as stored preferences.** Trip creation accepts a label-only starting location and a maximum walking distance or duration; the itinerary displays them, but the planner does not use them. | Create a trip with a starting location and/or walking preference, then view its itinerary.                             |
+| Export an itinerary to a calendar                              | **Operational.** Add to calendar creates and shares an `.ics` file containing scheduled stops; at least one stop needs a start time. | Schedule a stop, open its itinerary, and tap Add to calendar. |
 | View current/upcoming trip dashboard                           | **Operational.** Home shows the user's current or next trip, dates, today's stops, and upcoming activities, with empty, loading, error, and retry states.                                                                                                                                                | Open the Home tab and use Open itinerary.                                                                              |
 | Record visits and personal place rankings                      | **Operational.** Users can mark a place visited and maintain their own category rankings from place details, itinerary stops, and the Saved journal. These are personal records, not a global leaderboard.                                                                                               | Open place details or Saved, then use the visit/journal controls.                                                      |
-| Edit a profile                                                 | **API service only.** `getProfile` and `updateProfile` are registered, but the Profile tab currently exposes sign-out only. Sign-up creates a basic profile.                                                                                                                                             | Profile editing is not available in the app.                                                                           |
+| Edit a profile and find people                                 | **Operational.** Profile editing supports name, bio, interests, and changing your unique username. Profile photos are stored on the current device. Find People searches usernames and shows an inline profile card. | Open Profile, edit your details, or search for a username. |
+| View and delete your postcards                                 | **Operational.** My postcards lists the author's postcards and lets the author delete them. Deletion removes the postcard document; saved places and trip stops remain, even if they referenced it. | Open Profile, find My postcards, and confirm Delete. |
 | Add, edit, or clear a private saved-place note                 | **Operational.** Saved uses the live `updateSavedNote` service; notes are private to the owner under Firestore rules.                                                                                                                                                                                    | Open Saved, add or edit a note, then clear it by saving an empty note.                                                 |
-| Create a recommendation                                        | **Operational.** Write from place details or the + on Home, Postcards, or My postcards. The standalone flow searches the selected city's catalog; both forms submit through `createRecommendation`.                                                                                                        | Tap +, choose a location, write a note, and send it.                                                                    |
-| Other social features                                          | **Not available as app features.** Likes, comments, collections, blocks, and reports have models and/or Firestore rules but no corresponding app flows.                                                                                                                                                  | Not available in the app.                                                                                              |
+| Create a recommendation                                        | **Operational.** Write from place details or the + on Home, Postcards, or My postcards. The standalone flow searches the selected city's catalog; Send is disabled without a location and explains “Choose a location to continue.” Both forms submit through `createRecommendation`. | Tap +, choose a location, write a note, and send it. |
+| Like, comment, and report postcards                            | **Operational.** Postcards support likes, comments, and reports; place details also have questions. | Open Postcards and use the social controls. |
 
 ### API registration and screen call sites
 
-Every app API call used in live mode has a registered handler in `registerServices()`. Registration alone does not make a use case operational: a screen must call the handler. “Developer check only” refers to `backendCheck.ts`, which is not presented by the running app. Expo Router connects Home, Explore, Postcards, Itineraries, and Saved after sign-in; trip creation and itinerary details are protected routes.
+Every app API call used in live mode has a registered handler in `registerServices()`. Registration alone does not make a use case operational: a screen must call the handler. “Developer check only” refers to `backendCheck.ts`, which is not presented by the running app. Expo Router connects Home, Explore, Postcards, Itineraries, Saved, and Profile after sign-in; trip creation and itinerary details are protected routes.
 
 | API call                                                        | Real service registered? | Screen/component call site                           |
 | --------------------------------------------------------------- | -----------------------: | ---------------------------------------------------- |
 | `ensureProfile`                                                 |                      Yes | Sign-up and app root                                 |
-| `getProfile`, `updateProfile`                                   |                      Yes | Developer check only                                 |
+| `getProfile`, `updateProfile`, `setUsername`, `searchUsers`     |                      Yes | Username gate, Profile, Find People, and public profiles |
 | `resolveCity`, `listPlaces`, `searchRecommendations`            |                      Yes | Explore and the postcard location picker             |
 | `getPlace`                                                      |                      Yes | Explore place details                                |
 | `getFeed`                                                       |                      Yes | Postcards (Everyone or Following)                    |
 | `getFollowing`, `followUser`, `unfollowUser`                    |                      Yes | Postcards                                            |
 | `createRecommendation`                                          |                      Yes | Place details and New postcard                       |
+| `listMyRecommendations`, `deleteRecommendation`                 |                      Yes | Profile: My postcards                                |
+| `listRecommendationsByAuthor`                                   |                      Yes | Public user profile                                  |
+| Likes, comments, and `reportContent`                            |                      Yes | Postcards and place questions                        |
 | `savePlace`, `listSavedPlaces`, `removeSavedPlace`              |                      Yes | Explore, place details, and Saved                    |
 | `updateSavedNote`                                               |                      Yes | Saved                                                |
 | `createTrip`                                                    |                      Yes | Itineraries                                          |
@@ -51,7 +56,9 @@ Every app API call used in live mode has a registered handler in `registerServic
 | `listPreparation`, `savePreparation`, `removePreparation`       |                      Yes | Itinerary preparation checklist                      |
 | `getPlaceJournal`, `markVisited`, `saveRanking`                 |                      Yes | Place details, itinerary, and Saved journal          |
 
-Starting locations are label-only in the trip-creation UI; coordinates are optional in the shared model but not collected there. Walking preferences are persisted and displayed only; no routing, walking-time calculation, or enforcement is implemented.
+Starting locations are label-only in the trip-creation UI; coordinates are optional in the shared model but not collected there. Walking preferences are persisted and displayed only. The itinerary can show straight-line walking-time estimates between located stops, but does not calculate walking routes or enforce limits.
+
+The Firestore rules are deployed to project `roami-7c0bd` and were verified with two accounts: the second account was denied read, list, update, and delete on the first account's trip, trip stop, and saved-place note (20/20 checks). Saved places and notes are restricted to their owner. Trip owners and designated shared viewers may read trips and stops; only the owner may change them. Emulator tests also exercise these rules.
 
 The local seed contains **2 users, 50 places, and 75 recommendations**. Coordinates are approximate sample pins; opening hours and walking times are unknown; recommendation text is illustrative, not user-submitted reviews. Sample postcards use illustrative photos. Seattle is the seeded catalog; other cities can be imported from OpenStreetMap. Fixture mode keeps app data in memory; use live mode with Firebase for persistence.
 
@@ -59,28 +66,33 @@ The local seed contains **2 users, 50 places, and 75 recommendations**. Coordina
 
 Once the app is running (see [Run](#run)), this walks through the main flow on an iPhone. The bottom tabs are Home, Explore, Postcards, Itineraries, Saved, and Profile.
 
-1. **Sign in.** Tap **Create account** and enter a name (up to 60 characters), an email, and a password of at least 6 characters. Tap **Show** to check the password. Later, use **Sign in**. If you forget your password, tap **Forgot password?** and then **Send reset link**. You stay signed in until you tap **Sign out** on the Profile tab.
+1. **Sign in.** Tap **Create account** and enter a name (up to 60 characters), an email, and a password of at least 6 characters. Tap **Show** to check the password. After sign-up, choose a unique username before entering the app; existing accounts without one see the same screen until they choose one. Later, use **Sign in**. If you forget your password, tap **Forgot password?** and then **Send reset link**. You stay signed in until you tap **Sign out** on the Profile tab.
 2. **Find and save a place.** In Explore, search for a Seattle place (for example, `coffee`), tap a pin to open its details, and save it. Tap Unsave to remove it again; Saved shows an **Undo** right after you remove a place.
-3. **Add a private note.** In Saved, open the place and use **Add a note**. Only you can see it.
-4. **Browse Postcards.** Open Postcards, flip a card, and tap **See place** to open that place in Explore. Use the Following filter to see only people you follow. To write one, tap **+** on Home, Postcards, or My postcards, choose a location, and add your note, tags, and optional visit date and source links. You can also write from place details.
-5. **Plan a trip.** In Itineraries, create a trip, add a saved place to a day, and set a time. Open the trip to view it by day, as a calendar, or on a map. Trips can be archived, restored, and deleted (the app asks you to confirm a delete).
-6. **Check Home.** Home shows your current or next trip and today's stops.
+3. **Add a private note.** In Saved, open the place and use **Add a note**. You can edit it or clear it by saving an empty note. Only you can see it.
+4. **Browse and write Postcards.** Open Postcards, flip a card, and tap **See place** to open that place in Explore. Use Following to see people you follow, or tap an author to view their postcards and filter by tag. To write one, tap **+** on Home, Postcards, or My postcards, choose a catalog location, and add your note, tags, and optional visit date and source links. You can also write from place details.
+5. **Plan and export a trip.** In Itineraries, create a trip, add a saved place to a day, and set a time. View it by day, calendar, or map. Use **Add to calendar** to share an `.ics` file of timed stops. Trips can be archived, restored, and deleted.
+6. **Use Profile and Home.** Edit your profile or change your username, search for people, and view or delete your own postcards in Profile. Home shows your current or next trip and today's stops.
 
-**Not available yet:** editing your profile (the Profile tab only has Sign out), searching for other users, likes, comments, collections, reporting or blocking, and exporting a trip to a calendar app. Walking limits on a trip are saved and shown, but not enforced.
+## Known limitations
+
+- The itinerary planner does not use starting points or walking limits. Walking times, when available, are straight-line estimates rather than routed estimates.
+- There is no user-blocking flow, and collections are not exposed in the app.
+- A postcard must be written for an existing catalog place.
+- Profile photos are local to the device; other users see initials.
 
 ## Prerequisites
 
 | Tool                | Needed for                            | Version/setup                                                                                                                                                |
 | ------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Node.js and npm     | Install, build, test, and run         | Use Node **24.x**. `backend/package.json` declares Node 24 and CI uses Node 24. There is no root `.nvmrc`; `mobile/package.json` does not declare an engine. |
-| Java JDK            | Firebase Auth and Firestore emulators | **Java 21 or newer.** The Firebase CLI used here no longer supports Java versions below 21.                                                                  |
+| Node.js and npm     | Install, build, test, and run         | Node 20+ is required; use **Node 24.x**. Current Expo/React Native dependencies do not support Node 20, and the backend and CI use Node 24. |
+| Java JDK            | Firebase emulator tests or local emulator demo | **Java 21 or newer** for the Firestore emulator; not needed to run the app against Firebase or fixtures. |
 | Git                 | Clone and contribute                  | Current Git                                                                                                                                                  |
 | macOS with Xcode    | iOS Simulator                         | Install Xcode and its command-line tools. Not required when using a physical iPhone with Expo Go.                                                            |
 | iPhone with Expo Go | Run on a physical iOS device          | Install the current Expo Go app from the App Store.                                                                                                          |
 
 **Supported platforms.** Roami is developed on macOS. Commands in this README are for macOS (zsh or bash), and a Windows (PowerShell) version is given wherever the command differs. The team has not tested the Windows steps. Running on an iPhone with Expo Go works from either system; the iOS Simulator needs a Mac with Xcode.
 
-Install a Java 21 JDK (for example, [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21)). Then, in a new terminal, set and verify `JAVA_HOME`.
+For emulator tests or the optional local demo, install a Java 21 JDK (for example, [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21)). Then, in a new terminal, set and verify `JAVA_HOME`.
 
 **macOS:**
 
@@ -131,16 +143,15 @@ Expo bundles the app when it runs. To build and launch the native iOS app in the
 
 ### Mobile checks
 
-These are the checks run by the mobile CI workflow:
+Run Jest locally with `test`. Mobile CI uses `test:ci` alongside lint, formatting, and typecheck:
 
 ```bash
+npm --prefix mobile test
 npm --prefix mobile run lint
 npm --prefix mobile run format:check
 npm --prefix mobile run typecheck
 npm --prefix mobile run test:ci
 ```
-
-Expected: **50 suites, 451 tests passing**.
 
 ### Backend unit tests without emulators
 
@@ -150,11 +161,9 @@ The seed-data, seed-search, and seed-safety tests do not need a running Firebase
 npm --prefix backend run test:rules -- --runInBand test/seedData.test.ts test/seedSearch.test.ts test/seedSafety.test.ts
 ```
 
-Expected: **3 suites, 22 tests passing**.
-
 ### Backend emulator tests
 
-Expected: **7 suites, 173 tests passing**. The complete suite includes Firestore rules, recommendation/seed integration, and seed unit tests. It runs against local Auth and Firestore emulators; Java 21 or newer is required:
+The complete suite includes Firestore rules, recommendation/seed integration, and seed unit tests. It runs against local Auth and Firestore emulators; Java 21 or newer is required:
 
 ```bash
 npx --yes firebase-tools@15.37.0 emulators:exec --only auth,firestore "npm --prefix backend run test:rules -- --runInBand --testTimeout=60000"
@@ -210,7 +219,34 @@ npm --prefix backend run test:rules -- --runInBand test/myFeature.test.ts
 
 ## Run
 
-The app's live flows use local Firebase Authentication and Firestore emulators. Emulator data is local and is cleared when an emulator is restarted.
+### Run the app
+
+Use Node 24 (Node 20+; current Expo/React Native dependencies require a newer version than Node 20). From the repository root:
+
+```bash
+npm --prefix mobile install
+```
+
+Create `mobile/.env` with your Firebase client API key from the Firebase Console; never commit the file or key value:
+
+```dotenv
+EXPO_PUBLIC_FIREBASE_API_KEY=<your-firebase-api-key>
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=roami-7c0bd
+EXPO_PUBLIC_API_MODE=live
+```
+
+Leave `EXPO_PUBLIC_EMULATOR_HOST` empty to use the real project. Add any other Firebase client values required by your project from `mobile/.env.example`. Then start Expo:
+
+```bash
+cd mobile
+npx expo start --clear
+```
+
+Scan the QR code with an iPhone to open Expo Go. Leaving `EXPO_PUBLIC_API_MODE` empty uses in-memory fixture data; sign-in still uses Firebase unless `EXPO_PUBLIC_FRONTEND_PREVIEW=true`. Mobile tests run with `npm --prefix mobile test`. Java 21 and Firebase emulators are unnecessary for these app and mobile-test flows; they are used for rules/integration tests via `emulators:exec` and the optional local demo below.
+
+### Optional local emulator demo
+
+For isolated local Firebase Authentication and Firestore, use the emulators below. Emulator data is cleared when an emulator is restarted.
 
 1. **Start only the emulators the app uses.** From the repository root, leave this terminal running:
 
@@ -241,13 +277,13 @@ The app's live flows use local Firebase Authentication and Firestore emulators. 
 3. **Configure the mobile app.** Create `mobile/.env` (do not commit it). For the local emulator demo, use:
 
    ```dotenv
-   EXPO_PUBLIC_FIREBASE_API_KEY=demo-api-key
+   EXPO_PUBLIC_FIREBASE_API_KEY=<any-nonempty-emulator-key>
    EXPO_PUBLIC_FIREBASE_PROJECT_ID=roami-7c0bd
    EXPO_PUBLIC_API_MODE=live
    EXPO_PUBLIC_EMULATOR_HOST=127.0.0.1
    ```
 
-   The local emulator demo needs those four values. The demo API key is not a secret and is not validated by the emulators. The project ID must match the emulator/seed configuration. `EXPO_PUBLIC_EMULATOR_HOST` is used for both Auth (`9099`) and Firestore (`8080`).
+   The local emulator demo needs those four values. Use any nonempty placeholder for the emulator API key; it is not validated by the emulators. The project ID must match the emulator/seed configuration. `EXPO_PUBLIC_EMULATOR_HOST` is used for both Auth (`9099`) and Firestore (`8080`).
 
    For an iOS Simulator on the same Mac, keep `127.0.0.1`. For a physical iPhone, set the host to the Mac's current network IP (on many Macs, `ipconfig getifaddr en0`; on Windows, run `ipconfig` and use the IPv4 Address of your Wi-Fi adapter) and keep the phone and computer on the same Wi-Fi. The address can change when Wi-Fi changes; update `.env` and restart Expo when it does.
 
@@ -285,7 +321,7 @@ To run against the team's real Firebase project instead, copy `mobile/.env.examp
 
 ## Quick start
 
-After cloning, installing dependencies, and configuring Java 21+, use three terminals from the repository root:
+For the optional local emulator demo, after cloning, installing dependencies, and configuring Java 21+, use three terminals from the repository root:
 
 ```bash
 # Terminal 1
@@ -325,7 +361,7 @@ The iOS Simulator uses `127.0.0.1`; a physical phone needs the Mac's reachable n
 
 The app uses Firebase Authentication and Cloud Firestore directly through the Firebase client SDK. There is no separate HTTP application server in the app request path. `backend/` contains the seed script, tests, and TypeScript tooling. The project does not use Cloud Functions; the local flows and instructions here use only the Auth and Firestore emulators.
 
-**Why there are no Cloud Functions.** Deploying Cloud Functions needs a paid Firebase billing plan, which the project's $0 budget rules out. The server-side checks that a function would normally do live in `firestore.rules` instead: only the owner can read or change private data such as saves, notes, and trips; writes must match the expected fields and size limits (for example, a profile name is 1–60 characters); and only users with the `catalogEditor` claim can write to the shared place catalog. The rules are covered by the emulator test suite in `backend/test/`. `backend/` is a tooling package (seed script, rules tests, admin scripts), not a deployable server.
+**Why there are no Cloud Functions.** Deploying Cloud Functions needs a paid Firebase billing plan, which the project's $0 budget rules out. The server-side checks that a function would normally do live in `firestore.rules` instead: only the owner can read or change saves and notes; trips and stops can also be read by designated shared viewers; writes must match the expected fields and size limits (for example, a profile name is 1–60 characters); and only users with the `catalogEditor` claim can write to the shared place catalog. The rules are covered by the emulator test suite in `backend/test/`. `backend/` is a tooling package (seed script, rules tests, admin scripts), not a deployable server.
 
 The intended data path is:
 
@@ -343,7 +379,7 @@ Screen → callApi(name, request) → registered service → repository → Fire
 
 ESLint checks the intended layering; see [docs/coding-guidelines.md](docs/coding-guidelines.md). More developer references: [where code goes](docs/where-code-goes.md), [shared models](docs/shared-models.md), and [city import and catalog editor setup](docs/city-import.md). The setup guides in `docs/mobile-app-setup.md` and `docs/firebase-setup.md` contain stale SDK, Node, or Functions instructions; use this README for current installation, emulator, and run steps.
 
-Native map tiles, gestures, keyboard behavior, and tab/panel layout still need an iPhone or simulator check; browser review uses a labeled map substitute. Seattle is the seeded demo city; other cities rely on OpenStreetMap imports. Walking preferences are stored but do not produce or constrain routes. Profile editing, recommendation contribution, likes, comments, collections, blocks, and reports are not exposed as app features. Visits, personal place rankings, and private saved-place notes are available. Some itinerary validation lives in client code. Values bundled into a mobile app (including Firebase client configuration) are public; access control belongs in Firestore rules. Search caches each city's data for 60 seconds.
+Native map tiles, gestures, keyboard behavior, and tab/panel layout still need an iPhone or simulator check; browser review uses a labeled map substitute. Seattle is the seeded demo city; other cities rely on OpenStreetMap imports. Some itinerary validation lives in client code. Values bundled into a mobile app (including Firebase client configuration) are public; access control belongs in Firestore rules. Search caches each city's data for 60 seconds.
 
 ## Repository layout
 
