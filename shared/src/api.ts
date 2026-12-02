@@ -266,6 +266,18 @@ export interface CreateRecommendationResponse {
   recommendation: RecommendationView;
 }
 
+export interface DeleteRecommendationRequest {
+  recommendationId: RecommendationId;
+}
+export interface DeleteRecommendationResponse {
+  deleted: true;
+}
+
+export interface ListMyRecommendationsRequest {}
+export interface ListMyRecommendationsResponse {
+  recommendations: RecommendationView[];
+}
+
 // ---------- Saved places ----------
 
 /**
@@ -535,6 +547,14 @@ export interface ApiContract {
   createRecommendation: {
     request: CreateRecommendationRequest;
     response: CreateRecommendationResponse;
+  };
+  deleteRecommendation: {
+    request: DeleteRecommendationRequest;
+    response: DeleteRecommendationResponse;
+  };
+  listMyRecommendations: {
+    request: ListMyRecommendationsRequest;
+    response: ListMyRecommendationsResponse;
   };
   savePlace: { request: SavePlaceRequest; response: SavePlaceResponse };
   listSavedPlaces: { request: ListSavedPlacesRequest; response: ListSavedPlacesResponse };
