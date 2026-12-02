@@ -231,6 +231,13 @@ describe("recommendation writes", () => {
     await seed("recommendations/rec1", recommendation("rec1", "alice"));
     await assertSucceeds(deleteDoc(doc(as("alice"), "recommendations/rec1")));
   });
+
+  it("blocks signed-out users from deleting a recommendation", async () => {
+    await seed("recommendations/rec1", recommendation("rec1", "alice"));
+    await assertFails(
+      deleteDoc(doc(env.unauthenticatedContext().firestore(), "recommendations/rec1")),
+    );
+  });
 });
 
 describe("profiles", () => {
@@ -754,6 +761,17 @@ describe("queries the app will run", () => {
   });
   it("blocks listing recommendations without the active filter", async () => {
     await assertFails(getDocs(collection(as("bob"), "recommendations")));
+  });
+  it("lets an author list their own recommendations", async () => {
+    const snapshot = await getDocs(
+      query(collection(as("alice"), "recommendations"), where("authorId", "==", "alice")),
+    );
+    expect(snapshot.docs.map((entry) => entry.id).sort()).toEqual(["recActive", "recRemoved"]);
+  });
+  it("blocks another user from listing an author's recommendations", async () => {
+    await assertFails(
+      getDocs(query(collection(as("bob"), "recommendations"), where("authorId", "==", "alice"))),
+    );
   });
 });
 

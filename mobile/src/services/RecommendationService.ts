@@ -1,6 +1,10 @@
 import type {
   CreateRecommendationRequest,
   CreateRecommendationResponse,
+  DeleteRecommendationRequest,
+  DeleteRecommendationResponse,
+  ListMyRecommendationsRequest,
+  ListMyRecommendationsResponse,
   Recommendation,
 } from '@roami/shared';
 
@@ -10,6 +14,9 @@ import { validateRecommendationRequest } from '../logic/recommendationValidator'
 import { getPlacesByIds } from '../repositories/PlaceRepository';
 import {
   createRecommendation as writeRecommendation,
+  deleteRecommendation as removeRecommendation,
+  getRecommendationsByIds,
+  listByAuthor,
   newRecommendationId,
 } from '../repositories/RecommendationRepository';
 import { toRecommendationViews } from './recommendationViews';
@@ -62,6 +69,47 @@ export async function createRecommendation(
     const [view] = await toRecommendationViews([recommendation], places);
     if (!view) throw new ApiError('internal', 'The recommendation could not be loaded.');
     return { recommendation: view };
+  } catch (error) {
+    throw mapFirestoreError(error);
+  }
+}
+
+export async function deleteRecommendation(
+  request: DeleteRecommendationRequest,
+): Promise<DeleteRecommendationResponse> {
+  const authorId = getCurrentUserId();
+  if (!authorId) throw new ApiError('unauthenticated', 'Sign in to continue.');
+  const recommendationId =
+    typeof request.recommendationId === 'string' ? request.recommendationId.trim() : '';
+  if (!recommendationId) throw new ApiError('invalid-argument', 'Choose a postcard.');
+
+  try {
+    const recommendation = (await getRecommendationsByIds([recommendationId])).get(
+      recommendationId,
+    );
+    if (!recommendation) throw new ApiError('not-found', 'That postcard no longer exists.');
+    if (recommendation.authorId !== authorId) {
+      throw new ApiError('permission-denied', 'You can only delete your own postcards.');
+    }
+    await removeRecommendation(recommendationId);
+    return { deleted: true };
+  } catch (error) {
+    throw mapFirestoreError(error);
+  }
+}
+
+export async function listMyRecommendations(
+  _request: ListMyRecommendationsRequest,
+): Promise<ListMyRecommendationsResponse> {
+  const authorId = getCurrentUserId();
+  if (!authorId) throw new ApiError('unauthenticated', 'Sign in to continue.');
+
+  try {
+    const recommendations = await listByAuthor(authorId);
+    const places = await getPlacesByIds(
+      recommendations.map((recommendation) => recommendation.placeId),
+    );
+    return { recommendations: await toRecommendationViews(recommendations, places) };
   } catch (error) {
     throw mapFirestoreError(error);
   }

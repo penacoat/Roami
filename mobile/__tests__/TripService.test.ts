@@ -48,6 +48,20 @@ const place = (id: string, name: string) => ({
   updatedAt: '2026-10-01T12:00:00Z',
 });
 
+function seedRecommendation(id: string) {
+  fake.seed(`recommendations/${id}`, {
+    id,
+    authorId: 'alice',
+    placeId: 'p1',
+    description: `Postcard ${id}`,
+    tags: [],
+    visitDate: null,
+    sourceLinks: [],
+    moderationStatus: 'active',
+    createdAt: '2026-10-30T12:00:00Z',
+  });
+}
+
 async function rejectsWith(promise: Promise<unknown>, code: string) {
   await expect(promise).rejects.toBeInstanceOf(ApiError);
   await expect(promise).rejects.toMatchObject({ code });
@@ -65,6 +79,8 @@ beforeEach(() => {
 });
 
 it('retains merged recommendation sources through suggestion storage and generated plans', async () => {
+  seedRecommendation('r1');
+  seedRecommendation('r2');
   const view = await aliceTrip();
   await addCandidate({ tripId: view.trip.id, placeId: 'p1', recommendationIds: ['r1'] });
   await addCandidate({ tripId: view.trip.id, placeId: 'p1', recommendationIds: ['r1', 'r2'] });
@@ -84,6 +100,8 @@ it('retains merged recommendation sources through suggestion storage and generat
 });
 
 it('combines candidate and current sources when adding a day stop manually', async () => {
+  seedRecommendation('r1');
+  seedRecommendation('r2');
   const view = await aliceTrip();
   const candidate = await addCandidate({
     tripId: view.trip.id,
@@ -99,6 +117,29 @@ it('combines candidate and current sources when adding a day stop manually', asy
     visitMinutes: 60,
   });
   expect(trip.stops[0].recommendationIds).toEqual(['r1', 'r2']);
+});
+
+it('skips a hard-deleted recommendation but keeps its trip stop', async () => {
+  const view = await aliceTrip();
+  seedRecommendation('r-deleted');
+  const { trip } = await addStop({
+    tripId: view.trip.id,
+    expectedRevision: 1,
+    placeId: 'p1',
+    recommendationIds: ['r-deleted'],
+    day: 1,
+    visitMinutes: 60,
+  });
+  const stopId = trip.stops[0]?.id;
+  expect(stopId).toBeTruthy();
+
+  fake.docs.delete('recommendations/r-deleted');
+  const loaded = await getTrip({ tripId: view.trip.id });
+
+  expect(loaded.trip.stops).toHaveLength(1);
+  expect(loaded.trip.stops[0]?.recommendationIds).toEqual([]);
+  expect(fake.get(`tripStops/${stopId}`)).toBeDefined();
+  expect(fake.get(`tripStops/${stopId}`)?.recommendationIds).toEqual(['r-deleted']);
 });
 
 it('refuses too many candidate sources without changing the stored trip', async () => {
