@@ -6,6 +6,7 @@ import { ProfileForm } from '../components/profile/profileForm';
 import { PageSignature } from '../design/PageSignature';
 import { palette, type } from '../design/tokens';
 import { FindPeople } from '../components/profile/findPeople';
+import { MyPostcards } from '../components/profile/MyPostcards';
 
 /** Account action while the team's full profile feature is being built. */
 export function ProfileScreen({ onSignOut = signOut }: { onSignOut?: () => Promise<void> } = {}) {
@@ -31,6 +32,7 @@ export function ProfileScreen({ onSignOut = signOut }: { onSignOut?: () => Promi
       <ScrollView contentContainerStyle={styles.content}>
         <PageSignature title="Profile" />
         <ProfileForm />
+        <MyPostcards />
         <FindPeople />
         <Pressable
           accessibilityRole="button"

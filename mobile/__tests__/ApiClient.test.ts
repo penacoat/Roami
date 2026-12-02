@@ -29,6 +29,29 @@ describe('fixture ApiClient', () => {
     expect(saved[0].recommendations).toHaveLength(2);
   });
 
+  it('lists and deletes the caller’s postcards in fixture mode', async () => {
+    const { recommendation } = await callApi('createRecommendation', {
+      placeId: 'p-jazz',
+      description: 'A postcard from tonight.',
+      tags: ['jazz'],
+    });
+
+    const listed = await callApi('listMyRecommendations', {});
+    expect(listed.recommendations.map((item) => item.id)).toEqual([recommendation.id]);
+    expect(listed.recommendations[0]?.place).toMatchObject({
+      id: 'p-jazz',
+      name: 'Jazz Alley',
+    });
+
+    await expect(
+      callApi('deleteRecommendation', { recommendationId: recommendation.id }),
+    ).resolves.toEqual({ deleted: true });
+    await expect(callApi('listMyRecommendations', {})).resolves.toEqual({ recommendations: [] });
+    await expect(
+      callApi('deleteRecommendation', { recommendationId: 'not-a-postcard' }),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  });
+
   it('refuses a stale trip edit and changes nothing', async () => {
     const { trip } = await callApi('createTrip', {
       city: 'Seattle',
