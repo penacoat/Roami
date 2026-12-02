@@ -30,6 +30,6 @@ See `PlaceRepository.ts` and `PlaceService.ts` for a working example.
 ## Troubleshooting
 
 - **`auth/invalid-refresh-token` or "Fetching auth token failed" in the console:** the app still has a login from the real Firebase project, and the emulator doesn't know it. Tap Sign out, make a new account (it will appear in the Emulator UI under Authentication), and fully close and reopen Expo Go.
-- **Your laptop's address changes when you switch Wi-Fi networks.** If the app can't reach the emulator, rerun `ipconfig getifaddr en0`, update `EXPO_PUBLIC_EMULATOR_HOST` in `mobile/.env`, then restart with `npx expo start --clear`.
+- **Your laptop's address changes when you switch Wi-Fi networks.** If the app can't reach the emulator, rerun `ipconfig getifaddr en0` (on Windows, run `ipconfig` and use the IPv4 Address), update `EXPO_PUBLIC_EMULATOR_HOST` in `mobile/.env`, then restart with `npx expo start --clear`.
 - **Emulator data resets every restart.** Rerun `npm --prefix backend run seed`.
 - **The sign-in screen appears after about 8 seconds on a white spinner:** the app could not reach the Auth emulator. Check the address above.
