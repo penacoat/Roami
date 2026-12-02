@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { CommentId, CommentView } from '@roami/shared';
+import type { CommentView } from '@roami/shared';
 import { callApi } from '../../api';
 import { buttonOutline } from '../buttonStyles';
 import { palette, type } from '../../design/tokens';
