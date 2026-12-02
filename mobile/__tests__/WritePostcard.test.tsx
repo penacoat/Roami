@@ -33,3 +33,12 @@ it('asks for a note before sending', async () => {
   await fireEvent.press(screen.getByText('Send postcard'));
   expect(screen.getByText('Please write a note before sending :)')).toBeTruthy();
 });
+
+it('keeps an inline draft when the form is closed and reopened', async () => {
+  await render(<WritePostcard placeId="p-kerry" placeName="Kerry Park" onSent={() => {}} />);
+  await fireEvent.press(screen.getByText('✎ Write a postcard'));
+  await fireEvent.changeText(screen.getByLabelText('Your note'), 'Come back to this.');
+  await fireEvent.press(screen.getByText('Cancel'));
+  await fireEvent.press(screen.getByText('✎ Write a postcard'));
+  expect(screen.getByLabelText('Your note').props.value).toBe('Come back to this.');
+});

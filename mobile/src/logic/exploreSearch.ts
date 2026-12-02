@@ -10,6 +10,25 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+export function filterExplorePlaces(
+  places: PlaceSummary[],
+  text: string,
+  results: SearchResult[],
+): PlaceSummary[] {
+  const matches = new Set(results.map((result) => result.recommendation.place.id));
+  const query = text.toLowerCase();
+  return rankExplorePlaces(
+    places.filter(
+      (place) =>
+        !text ||
+        `${place.name} ${place.category}`.toLowerCase().includes(query) ||
+        matches.has(place.id),
+    ),
+    text,
+    results,
+  );
+}
+
 /**
  * Keeps Explore's catalog list aligned with recommendation relevance while
  * retaining name/category-only matches and stable ordering for ties.

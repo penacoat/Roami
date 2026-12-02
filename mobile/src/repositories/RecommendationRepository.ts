@@ -72,6 +72,18 @@ export async function listByAuthor(authorId: string): Promise<Recommendation[]> 
   return snapshot.docs.map((entry) => toRecommendation(entry.id, entry.data()));
 }
 
+/** Active recommendations by one author, readable by other signed-in users. */
+export async function listActiveByAuthor(authorId: string): Promise<Recommendation[]> {
+  const snapshot = await getDocs(
+    query(
+      collection(db, RECOMMENDATIONS),
+      where('authorId', '==', authorId),
+      where('moderationStatus', '==', 'active'),
+    ),
+  );
+  return snapshot.docs.map((entry) => toRecommendation(entry.id, entry.data()));
+}
+
 /** Active recommendations for one place. The rules require the moderationStatus filter. */
 export async function listActiveForPlace(placeId: string): Promise<Recommendation[]> {
   const snapshot = await getDocs(

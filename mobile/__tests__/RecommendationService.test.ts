@@ -8,6 +8,7 @@ import {
   createRecommendation,
   deleteRecommendation,
   listMyRecommendations,
+  listRecommendationsByAuthor,
 } from '../src/services/RecommendationService';
 import { fake } from '../test-utils/fakeFirestore';
 
@@ -219,5 +220,40 @@ describe('listMyRecommendations', () => {
   it('requires sign-in', async () => {
     fake.uid = null;
     await rejectsWith(listMyRecommendations({}), 'unauthenticated');
+  });
+});
+
+describe('listRecommendationsByAuthor', () => {
+  beforeEach(() => {
+    fake.seed('users/bob', { id: 'bob', name: 'Bob', bio: '', interests: [] });
+  });
+
+  it('returns only active postcards by the requested author, newest first', async () => {
+    seedRecommendation('older', 'bob', '2026-10-29T12:00:00Z');
+    seedRecommendation('newer', 'bob', '2026-10-30T12:00:00Z');
+    seedRecommendation('other', 'alice', '2026-10-31T12:00:00Z');
+    seedRecommendation('hidden', 'bob', '2026-11-01T12:00:00Z');
+    seedRecommendation('removed', 'bob', '2026-11-02T12:00:00Z');
+    fake.seed('recommendations/hidden', {
+      ...fake.get('recommendations/hidden'),
+      moderationStatus: 'hidden',
+    });
+    fake.seed('recommendations/removed', {
+      ...fake.get('recommendations/removed'),
+      moderationStatus: 'removed',
+    });
+    const result = await listRecommendationsByAuthor({ userId: 'bob' });
+    expect(result.recommendations.map((item) => item.id)).toEqual(['newer', 'older']);
+    expect(result.recommendations[0]).toMatchObject({
+      place: { id: 'p-cafe', name: 'Cafe' },
+      author: { id: 'bob', name: 'Bob' },
+      tags: ['coffee'],
+    });
+  });
+
+  it('requires an existing user and authentication', async () => {
+    await rejectsWith(listRecommendationsByAuthor({ userId: 'missing' }), 'not-found');
+    fake.uid = null;
+    await rejectsWith(listRecommendationsByAuthor({ userId: 'bob' }), 'unauthenticated');
   });
 });

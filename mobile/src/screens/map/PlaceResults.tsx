@@ -51,12 +51,14 @@ export function PlaceResults({
   onInteract,
   onExpand,
   onSelect,
+  onOpenAuthor,
 }: {
   city: string;
   data: PlacesState;
   onInteract: () => void;
   onExpand: () => void;
   onSelect: (place: PlaceSummary, recommendationId?: string) => void;
+  onOpenAuthor?: (userId: string) => void;
 }) {
   const {
     places,
@@ -200,24 +202,37 @@ export function PlaceResults({
       renderItem={({ item: place }) => {
         const match = matches.get(place.id),
           reason = match?.reasons[0];
+        const author = match?.recommendation.author;
         return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Open ${place.name}`}
-            onPress={() => onSelect(place, match?.recommendation.id)}
-            style={styles.card}
-          >
-            <View style={styles.grow}>
-              <Text style={styles.cardCategory}>{label(categoryName(place.category))}</Text>
-              <Text style={styles.cardTitle}>{place.name}</Text>
-              {reason && (
-                <Text style={styles.caption}>
-                  {match?.matchLevel === 'broader' ? 'Related' : 'Matches'}: {reason.matched}
-                </Text>
-              )}
-            </View>
-            <Text style={styles.link}>{savedPlaces.has(place.id) ? 'Saved ✓' : '›'}</Text>
-          </Pressable>
+          <View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${place.name}`}
+              onPress={() => onSelect(place, match?.recommendation.id)}
+              style={styles.card}
+            >
+              <View style={styles.grow}>
+                <Text style={styles.cardCategory}>{label(categoryName(place.category))}</Text>
+                <Text style={styles.cardTitle}>{place.name}</Text>
+                {reason && (
+                  <Text style={styles.caption}>
+                    {match?.matchLevel === 'broader' ? 'Related' : 'Matches'}: {reason.matched}
+                  </Text>
+                )}
+              </View>
+              <Text style={styles.link}>{savedPlaces.has(place.id) ? 'Saved ✓' : '›'}</Text>
+            </Pressable>
+            {author && onOpenAuthor && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`View profile: ${author.name}`}
+                onPress={() => onOpenAuthor(author.id)}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}
+              >
+                <Text style={styles.link}>Postcard from {author.name}</Text>
+              </Pressable>
+            )}
+          </View>
         );
       }}
     />

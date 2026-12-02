@@ -16,6 +16,7 @@ export function PlacePostcards({
   onRetry,
   onSave,
   onRemove,
+  onOpenAuthor,
 }: {
   recommendations: RecommendationView[];
   saved: RecommendationView[];
@@ -27,6 +28,7 @@ export function PlacePostcards({
   onRetry: () => void;
   onSave: (id: string) => void;
   onRemove: (id: string) => void;
+  onOpenAuthor?: (userId: string) => void;
 }) {
   const [scope, setScope] = useState<'saved' | 'all'>('all');
   const [linkError, setLinkError] = useState('');
@@ -81,7 +83,8 @@ export function PlacePostcards({
       )}
       {ordered.map((postcard) => {
         const bookmarked = saved.some((item) => item.id === postcard.id);
-        const author = postcard.author?.name ?? 'a traveler';
+        const authorProfile = postcard.author;
+        const author = authorProfile?.name ?? 'a traveler';
         return (
           <View
             key={postcard.id}
@@ -93,9 +96,22 @@ export function PlacePostcards({
               </Text>
             )}
             <View style={styles.authorRow}>
-              <Text style={[styles.author, { flex: 1 }]}>
-                {sample ? 'Sample recommendation ·' : 'Postcard from'} {author}
-              </Text>
+              {authorProfile && onOpenAuthor ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`View profile: ${author}`}
+                  onPress={() => onOpenAuthor(authorProfile.id)}
+                  style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
+                >
+                  <Text style={styles.author}>
+                    {sample ? 'Sample recommendation ·' : 'Postcard from'} {author}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text style={[styles.author, { flex: 1 }]}>
+                  {sample ? 'Sample recommendation ·' : 'Postcard from'} {author}
+                </Text>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${bookmarked ? 'Unsave' : 'Save'} recommendation by ${author}`}

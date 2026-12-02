@@ -23,6 +23,7 @@ import { hasCoordinates } from './mapUtils';
 import { placeActionStyles } from '../../components/placeActionStyles';
 import { WritePostcard } from '../../components/recommendations/WritePostcard';
 import { CommentList } from '../../components/recommendations/commentList';
+import { usePostcardChanges } from '../../hooks/usePostcardChanges';
 
 interface Props {
   place: PlaceSummary;
@@ -34,6 +35,7 @@ interface Props {
   onSave: (recommendationId?: string) => void;
   onUnsave: () => void;
   onRemoveRecommendation: (id: string) => void;
+  onOpenAuthor?: (userId: string) => void;
 }
 
 /** Mount with key={place.id}; old requests cannot overwrite another place's details. */
@@ -47,7 +49,9 @@ export function PlaceDetails({
   onSave,
   onUnsave,
   onRemoveRecommendation,
+  onOpenAuthor,
 }: Props) {
+  const { version: postcardVersion, notice: postcardNotice } = usePostcardChanges('place');
   const [place, setPlace] = useState(initialPlace);
   const [recommendations, setRecommendations] = useState<RecommendationView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +101,7 @@ export function PlaceDetails({
     return () => {
       active = false;
     };
-  }, [initialPlace.id, retry]);
+  }, [initialPlace.id, retry, postcardVersion]);
 
   return (
     <View style={styles.sheet}>
@@ -247,7 +251,9 @@ export function PlaceDetails({
           }}
           onSave={onSave}
           onRemove={onRemoveRecommendation}
+          onOpenAuthor={onOpenAuthor}
         />
+        {postcardNotice && <Text accessibilityLiveRegion="polite">Postcard sent!</Text>}
         <WritePostcard
           placeId={place.id}
           placeName={place.name}

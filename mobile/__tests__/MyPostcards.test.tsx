@@ -1,11 +1,12 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Alert } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import * as api from '../src/api/ApiClient';
 import { callApi, resetFixtures } from '../src/api';
 import { MyPostcards } from '../src/components/profile/MyPostcards';
+import { notifyPostcardCreated } from '../src/hooks/usePostcardChanges';
 
 beforeEach(() => {
   jest.restoreAllMocks();
@@ -60,6 +61,7 @@ it('shows only the postcards with the tag you tap', async () => {
     description: 'Great show.',
     tags: ['music'],
   });
+
   await callApi('createRecommendation', {
     placeId: 'p-kerry',
     description: 'Best sunset.',
@@ -76,4 +78,23 @@ it('shows only the postcards with the tag you tap', async () => {
   // tap it again to see all of them
   await fireEvent.press(screen.getByText('views'));
   expect(screen.getByText('Great show.')).toBeTruthy();
+});
+
+it('opens the creation flow and refreshes and clears the filter after a successful creation', async () => {
+  await callApi('createRecommendation', { placeId: 'p-jazz', description: 'Old', tags: ['music'] });
+  const open = jest.fn();
+  await render(<MyPostcards onWritePostcard={open} />);
+  await screen.findByText('Old');
+  await fireEvent.press(screen.getByText('music'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Write a postcard' }));
+  expect(open).toHaveBeenCalledTimes(1);
+  await callApi('createRecommendation', {
+    placeId: 'p-kerry',
+    description: 'New postcard',
+    tags: ['views'],
+  });
+  await act(() => notifyPostcardCreated('profile'));
+  await screen.findByText('New postcard');
+  expect(screen.getByText('Postcard sent!')).toBeTruthy();
+  expect(screen.getByText('Old')).toBeTruthy();
 });

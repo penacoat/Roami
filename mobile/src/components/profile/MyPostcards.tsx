@@ -4,14 +4,26 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { callApi } from '../../api';
 import { buttonOutline } from '../buttonStyles';
 import { fonts, palette, type } from '../../design/tokens';
+import { WritePostcardButton } from '../recommendations/WritePostcardButton';
+import { usePostcardChanges } from '../../hooks/usePostcardChanges';
 
-export function MyPostcards({ refreshKey = 0 }: { refreshKey?: number }) {
+export function MyPostcards({
+  refreshKey = 0,
+  onWritePostcard,
+}: {
+  refreshKey?: number;
+  onWritePostcard?: () => void;
+}) {
+  const { version, notice, change, clearNotice } = usePostcardChanges('profile');
   const [recommendations, setRecommendations] = useState<RecommendationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [tagFilter, setTagFilter] = useState('');
+  useEffect(() => {
+    if (change?.origin === 'profile') setTagFilter('');
+  }, [change]);
 
   // every tag used on your postcards, once each
   const allTags: string[] = [];
@@ -41,18 +53,25 @@ export function MyPostcards({ refreshKey = 0 }: { refreshKey?: number }) {
 
   // load when the screen opens, and again each time the user comes back to the Profile
   useEffect(() => {
+    let active = true;
     async function firstLoad() {
       try {
         const { recommendations } = await callApi('listMyRecommendations', {});
-        setRecommendations(recommendations);
+        if (active) {
+          setRecommendations(recommendations);
+          setLoadFailed(false);
+        }
       } catch {
-        setLoadFailed(true);
+        if (active) setLoadFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     firstLoad();
-  }, [refreshKey]);
+    return () => {
+      active = false;
+    };
+  }, [refreshKey, version]);
 
   async function remove(recommendationId: string) {
     setDeletingId(recommendationId);
@@ -80,9 +99,22 @@ export function MyPostcards({ refreshKey = 0 }: { refreshKey?: number }) {
 
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        My postcards
-      </Text>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          My postcards
+        </Text>
+        <WritePostcardButton
+          onPress={() => {
+            clearNotice();
+            onWritePostcard?.();
+          }}
+        />
+      </View>
+      {notice && (
+        <Text accessibilityLiveRegion="polite" style={styles.message}>
+          Postcard sent!
+        </Text>
+      )}
       {loading ? <Text style={styles.message}>Loading postcards…</Text> : null}
       {loadFailed ? (
         <View>
@@ -179,6 +211,7 @@ export function MyPostcards({ refreshKey = 0 }: { refreshKey?: number }) {
 
 const styles = StyleSheet.create({
   section: { gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heading: { ...type.heading, color: palette.primary },
   message: { ...type.body, color: palette.ink },
   error: { ...type.caption, color: palette.red },
