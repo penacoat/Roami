@@ -34,9 +34,11 @@ function belongsToCity(item: RecommendationView, city: CityLocation) {
 export function RecommendationsScreen({
   onOpenPlace,
   onWritePostcard,
+  onOpenAuthor,
 }: {
   onOpenPlace: (placeId: string, recommendationId: string) => void;
   onWritePostcard?: () => void;
+  onOpenAuthor?: (userId: string) => void;
 }) {
   const { version: postcardVersion, notice, change, clearNotice } = usePostcardChanges('postcards');
   const { city, setCity } = useCity();
@@ -354,7 +356,11 @@ export function RecommendationsScreen({
               {forYou.includes(rec) && (
                 <Text style={styles.forYou}>★ For you · matches your interests</Text>
               )}
-              <PostcardRecommendation recommendation={rec} onOpenPlace={onOpenPlace}>
+              <PostcardRecommendation
+                recommendation={rec}
+                onOpenPlace={onOpenPlace}
+                onOpenAuthor={onOpenAuthor}
+              >
                 <PostcardSocial
                   recommendationId={rec.id}
                   placeName={rec.place.name}

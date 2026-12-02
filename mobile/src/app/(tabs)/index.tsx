@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { MapScreen } from '../../screens/MapScreen';
+import { useOpenUserProfile } from '../../hooks/useOpenUserProfile';
 
 export default function ExploreRoute() {
   const navigation = useNavigation<{
     setParams(params: { placeId?: string; recommendationId?: string }): void;
   }>();
+  const onOpenAuthor = useOpenUserProfile();
   const { placeId, recommendationId } = useLocalSearchParams<{
     placeId?: string;
     recommendationId?: string;
@@ -18,6 +20,7 @@ export default function ExploreRoute() {
   );
   return (
     <MapScreen
+      onOpenAuthor={onOpenAuthor}
       savedRefreshKey={savedRefreshKey}
       requestedPlaceId={typeof placeId === 'string' ? placeId : undefined}
       requestedRecommendationId={

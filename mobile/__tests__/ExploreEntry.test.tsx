@@ -1,6 +1,7 @@
 import React from 'react';
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act } from '@testing-library/react-native';
 
 import App from '../App';
 import SignIn from '../src/app/sign-in';
@@ -12,6 +13,7 @@ import CreateTripRoute from '../src/app/new-trip';
 import ItineraryRoute from '../src/app/itinerary/[tripId]';
 import SavedRoute from '../src/app/(tabs)/saved';
 import ProfileRoute from '../src/app/(tabs)/profile';
+import UserProfileRoute from '../src/app/user/[userId]';
 import { callApi, resetFixtures } from '../src/api';
 import HomeRoute from '../src/app/(tabs)/home';
 import NewPostcardRoute from '../src/app/new-postcard';
@@ -92,6 +94,7 @@ it('protects deep links, signs in, visits the empty profile, switches real scree
       '(tabs)/profile': ProfileRoute,
       'new-trip': CreateTripRoute,
       'itinerary/[tripId]': ItineraryRoute,
+      'user/[userId]': UserProfileRoute,
     },
     { initialUrl: '/postcards' },
   );
@@ -216,6 +219,7 @@ it('creates a postcard from Profile and returns to a refreshed list', async () =
       'new-trip': CreateTripRoute,
       'new-postcard': NewPostcardRoute,
       'itinerary/[tripId]': ItineraryRoute,
+      'user/[userId]': UserProfileRoute,
     },
     { initialUrl: '/' },
   );
@@ -237,4 +241,65 @@ it('creates a postcard from Profile and returns to a refreshed list', async () =
   expect(screen).toHavePathname('/profile');
   await screen.findByText('A new postcard from my profile.');
   expect(screen.getByText('Postcard sent!')).toBeTruthy();
+}, 20000);
+
+it('opens author profiles from feed, search results and place details, and opens my profile for my own postcard', async () => {
+  await renderRouter({
+    _layout: App,
+    'sign-in': SignIn,
+    '(tabs)/_layout': AppTabs,
+    '(tabs)/index': ExploreRoute,
+    '(tabs)/postcards': PostcardsRoute,
+    '(tabs)/trip': NewTripRoute,
+    '(tabs)/saved': SavedRoute,
+    '(tabs)/profile': ProfileRoute,
+    'new-trip': CreateTripRoute,
+    'itinerary/[tripId]': ItineraryRoute,
+    'user/[userId]': UserProfileRoute,
+  });
+  await screen.findByRole('button', { name: 'Sign in' });
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'demo@example.test');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'demo-test-password');
+  await fireEvent.press(screen.getByText('Sign in'));
+  await screen.findByLabelText('Open Jazz Alley');
+  await fireEvent.press(screen.getByLabelText('Postcards, tab, 2 of 5'));
+  await screen.findByLabelText('Read postcard for Jazz Alley by Maya');
+  await fireEvent.press(screen.getAllByRole('button', { name: 'View profile: Maya' })[0]);
+  await screen.findByText('@maya_travels');
+  expect(screen).toHavePathname('/user/u-maya');
+  await fireEvent.press(screen.getByRole('button', { name: '‹ Back' }));
+
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Follow Maya' })[0]);
+  await screen.findAllByRole('button', { name: 'Unfollow Maya' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Following' }));
+  await fireEvent.press((await screen.findAllByRole('button', { name: 'View profile: Maya' }))[0]);
+  await screen.findByText('@maya_travels');
+  expect(screen).toHavePathname('/user/u-maya');
+  await fireEvent.press(screen.getByRole('button', { name: '‹ Back' }));
+
+  await fireEvent.press(screen.getByLabelText('Explore, tab, 1 of 5'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Expand places panel' }));
+  await fireEvent.changeText(screen.getByLabelText('Search places'), 'jazz');
+  await fireEvent.press(await screen.findByRole('button', { name: 'View profile: Maya' }));
+  await screen.findByText('@maya_travels');
+  await fireEvent.press(screen.getByRole('button', { name: '‹ Back' }));
+  await fireEvent.press(await screen.findByLabelText('Open Jazz Alley'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'View profile: Maya' }));
+  await screen.findByText('@maya_travels');
+  await fireEvent.press(screen.getByRole('button', { name: '‹ Back' }));
+
+  const created = callApi('createRecommendation', {
+    placeId: 'p-jazz',
+    description: 'My visit',
+    tags: ['jazz'],
+  });
+  await jest.advanceTimersByTimeAsync(200);
+  await created;
+  await fireEvent.press(screen.getByLabelText('Postcards, tab, 2 of 5'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Postcards' }));
+  await act(() => screen.getByTestId('postcards-list').props.refreshControl.props.onRefresh());
+  await screen.findByLabelText('Read postcard for Jazz Alley by Test User');
+  await fireEvent.press(screen.getAllByRole('button', { name: 'View profile: Test User' })[0]);
+  await screen.findByRole('header', { name: 'Profile' });
+  expect(screen).toHavePathname('/profile');
 }, 20000);

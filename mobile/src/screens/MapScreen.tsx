@@ -32,6 +32,7 @@ interface Props {
   requestedRecommendationId?: string;
   onPlaceRequestHandled?: () => void;
   savedRefreshKey?: number;
+  onOpenAuthor?: (userId: string) => void;
 }
 
 export function MapScreen({
@@ -39,6 +40,7 @@ export function MapScreen({
   requestedRecommendationId,
   onPlaceRequestHandled,
   savedRefreshKey = 0,
+  onOpenAuthor,
 }: Props) {
   const insets = useSafeAreaInsets();
   const map = useRef<MapView>(null);
@@ -395,6 +397,7 @@ export function MapScreen({
                 }
                 onUnsave={() => void changeSaved(selected.id, true)}
                 onRemoveRecommendation={(id) => void changeSaved(selected.id, true, id)}
+                onOpenAuthor={onOpenAuthor}
               />
             ) : (
               <PlaceResults
@@ -403,6 +406,7 @@ export function MapScreen({
                 onInteract={cancelPlaceRequest}
                 onExpand={() => setPanelExpanded(true)}
                 onSelect={select}
+                onOpenAuthor={onOpenAuthor}
               />
             )}
           </PlacesPanel>

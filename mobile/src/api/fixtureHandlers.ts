@@ -243,6 +243,7 @@ const discoveryHandlers: Pick<
   | 'createRecommendation'
   | 'deleteRecommendation'
   | 'listMyRecommendations'
+  | 'listRecommendationsByAuthor'
   | 'savePlace'
   | 'listSavedPlaces'
   | 'updateSavedNote'
@@ -414,6 +415,23 @@ const discoveryHandlers: Pick<
     return clone({
       recommendations: allRecs()
         .filter((recommendation) => recommendation.author?.id === profile.id)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)),
+    });
+  },
+
+  async listRecommendationsByAuthor(request) {
+    await delay();
+    const userId = typeof request.userId === 'string' ? request.userId.trim() : '';
+    if (!userId) throw new ApiError('invalid-argument', 'Choose a user.');
+    if (userId !== profile.id && !OTHER_USERS.some((user) => user.id === userId)) {
+      throw new ApiError('not-found', 'No such user.');
+    }
+    return clone({
+      recommendations: allRecs()
+        .filter(
+          (recommendation) =>
+            recommendation.author?.id === userId && recommendation.status === 'available',
+        )
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)),
     });
   },

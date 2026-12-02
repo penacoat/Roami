@@ -35,6 +35,7 @@ interface Props {
   onSave: (recommendationId?: string) => void;
   onUnsave: () => void;
   onRemoveRecommendation: (id: string) => void;
+  onOpenAuthor?: (userId: string) => void;
 }
 
 /** Mount with key={place.id}; old requests cannot overwrite another place's details. */
@@ -48,6 +49,7 @@ export function PlaceDetails({
   onSave,
   onUnsave,
   onRemoveRecommendation,
+  onOpenAuthor,
 }: Props) {
   const { version: postcardVersion, notice: postcardNotice } = usePostcardChanges('place');
   const [place, setPlace] = useState(initialPlace);
@@ -249,6 +251,7 @@ export function PlaceDetails({
           }}
           onSave={onSave}
           onRemove={onRemoveRecommendation}
+          onOpenAuthor={onOpenAuthor}
         />
         {postcardNotice && <Text accessibilityLiveRegion="polite">Postcard sent!</Text>}
         <WritePostcard

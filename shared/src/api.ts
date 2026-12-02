@@ -278,6 +278,13 @@ export interface ListMyRecommendationsResponse {
   recommendations: RecommendationView[];
 }
 
+export interface ListRecommendationsByAuthorRequest {
+  userId: string;
+}
+export interface ListRecommendationsByAuthorResponse {
+  recommendations: RecommendationView[];
+}
+
 // ---------- Saved places ----------
 
 /**
@@ -555,6 +562,10 @@ export interface ApiContract {
   listMyRecommendations: {
     request: ListMyRecommendationsRequest;
     response: ListMyRecommendationsResponse;
+  };
+  listRecommendationsByAuthor: {
+    request: ListRecommendationsByAuthorRequest;
+    response: ListRecommendationsByAuthorResponse;
   };
   savePlace: { request: SavePlaceRequest; response: SavePlaceResponse };
   listSavedPlaces: { request: ListSavedPlacesRequest; response: ListSavedPlacesResponse };
