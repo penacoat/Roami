@@ -24,7 +24,7 @@ import {
   type AuthField,
   type FieldErrors,
 } from './authErrors';
-import { reportProfileSetupFailed } from './profileSetup';
+import { reportProfileSetupFailed, setProfileSignupPending } from './profileSetup';
 import { sendPasswordReset, signIn, signUp } from './AuthService';
 import { buttonOutline } from '../components/buttonStyles';
 import { Wordmark } from '../design/Wordmark';
@@ -162,16 +162,17 @@ export function AuthScreen({ previewMode }: { previewMode?: Mode } = {}) {
     }
     void run(async () => {
       if (isSignUp) {
-        await signUp(email, password, name);
-        // Create the public profile with the name typed here. App.tsx can't do
-        // this for a new account because it learns about the user before the
-        // name is saved. This screen is usually gone by the time it finishes, so a
-        // failure is reported to the app-level banner instead.
-        await callApi('ensureProfile', { displayName: name.trim() }).catch((profileError) => {
-          // eslint-disable-next-line no-console
-          console.warn('[profile] Could not create the profile after sign-up.', profileError);
-          reportProfileSetupFailed();
-        });
+        setProfileSignupPending(true);
+        try {
+          await signUp(email, password, name);
+          await callApi('ensureProfile', { displayName: name.trim() }).catch((profileError) => {
+            // eslint-disable-next-line no-console
+            console.warn('[profile] Could not create the profile after sign-up.', profileError);
+            reportProfileSetupFailed();
+          });
+        } finally {
+          setProfileSignupPending(false);
+        }
       } else {
         await signIn(email, password);
       }

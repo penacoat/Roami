@@ -10,10 +10,11 @@ import { isFrontendPreview } from './src/config/preview';
 
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { ProfileSetupBanner } from './src/auth/ProfileSetupBanner';
-import { clearProfileSetupFailed, reportProfileSetupFailed } from './src/auth/profileSetup';
-import { callApi, getApiMode } from './src/api';
+import { UsernameGate } from './src/auth/UsernameGate';
+import { clearProfileSetupFailed } from './src/auth/profileSetup';
+import { getApiMode } from './src/api';
 
-function Root({ fontsReady }: { fontsReady: boolean }) {
+export function Root({ fontsReady }: { fontsReady: boolean }) {
   const { user, loading } = useAuth();
   const [servicesReady, setServicesReady] = useState(getApiMode() === 'fixtures');
   const [servicesError, setServicesError] = useState(false);
@@ -34,20 +35,7 @@ function Root({ fontsReady }: { fontsReady: boolean }) {
     };
   }, []);
 
-  // Make sure a signed-in account has a public profile (needed for author names
-  // and getProfile). Safe to call every time: an existing profile is left alone.
-  // Skipped while the name is missing, which happens just after sign-up; the
-  // sign-up screen creates that profile itself.
   const uid = user?.uid;
-  const hasName = Boolean(user?.displayName);
-  useEffect(() => {
-    if (!uid || !hasName || !servicesReady) return;
-    callApi('ensureProfile', {}).catch((error) => {
-      // eslint-disable-next-line no-console
-      console.warn('[profile] Could not make sure the profile exists.', error);
-      reportProfileSetupFailed();
-    });
-  }, [uid, hasName, servicesReady]);
 
   // A new session starts clean: forget a profile problem from the previous account.
   useEffect(() => {
@@ -64,7 +52,7 @@ function Root({ fontsReady }: { fontsReady: boolean }) {
 
   if (loading || !servicesReady || !fontsReady) return <RoamiLoading />;
 
-  return (
+  const app = (
     <View style={styles.flex}>
       <ProfileSetupBanner />
       <Stack key={user?.uid ?? 'signed-out'} screenOptions={{ headerShown: false }}>
@@ -74,7 +62,9 @@ function Root({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Protected guard={Boolean(user)}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-trip" />
+          <Stack.Screen name="new-postcard" />
           <Stack.Screen name="itinerary/[tripId]" />
+          <Stack.Screen name="user/[userId]" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="sign-in" />
@@ -82,6 +72,7 @@ function Root({ fontsReady }: { fontsReady: boolean }) {
       </Stack>
     </View>
   );
+  return uid ? <UsernameGate key={uid}>{app}</UsernameGate> : app;
 }
 
 export default function App() {

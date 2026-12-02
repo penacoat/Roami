@@ -7,6 +7,8 @@ import { formatDate } from '../trips/tripDraft';
 import { buttonOutline } from '../components/buttonStyles';
 import { PageSignature } from '../design/PageSignature';
 import { fonts, palette, type } from '../design/tokens';
+import { WritePostcardButton } from '../components/recommendations/WritePostcardButton';
+import { usePostcardChanges } from '../hooks/usePostcardChanges';
 
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -23,10 +25,13 @@ function chooseTrip(trips: TripSummary[], today: string): TripSummary | null {
 export function HomeScreen({
   onOpenTrip,
   onCreateTrip,
+  onWritePostcard,
 }: {
   onOpenTrip: (tripId: string) => void;
   onCreateTrip: () => void;
+  onWritePostcard?: () => void;
 }) {
+  const { notice, clearNotice } = usePostcardChanges('home');
   const [trip, setTrip] = useState<TripView | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [error, setError] = useState('');
@@ -93,7 +98,22 @@ export function HomeScreen({
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <PageSignature title="Home" />
+        <View style={styles.header}>
+          <View style={styles.headerTitle}>
+            <PageSignature title="Home" />
+          </View>
+          <WritePostcardButton
+            onPress={() => {
+              clearNotice();
+              onWritePostcard?.();
+            }}
+          />
+        </View>
+        {notice && (
+          <Text accessibilityLiveRegion="polite" style={styles.body}>
+            Postcard sent!
+          </Text>
+        )}
         <Text style={styles.subtitle}>Your next adventure, at a glance.</Text>
         {loading ? (
           <ActivityIndicator accessibilityLabel="Loading your trip" />
@@ -186,6 +206,8 @@ export function HomeScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
   content: { padding: 20, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'flex-start' },
+  headerTitle: { flex: 1 },
   subtitle: { ...type.body, color: palette.muted, marginBottom: 8 },
   // the trip card looks like a postcard: cream paper, thin border, thicker bottom edge
   card: {

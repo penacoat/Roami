@@ -95,3 +95,13 @@ it('shows a retry action when trip loading fails', async () => {
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 });
+
+it('opens the postcard creation flow from Home', async () => {
+  mockCallApi.mockResolvedValue({ trips: [] });
+  const open = jest.fn();
+  await render(
+    <HomeScreen onOpenTrip={jest.fn()} onCreateTrip={jest.fn()} onWritePostcard={open} />,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Write a postcard' }));
+  expect(open).toHaveBeenCalledTimes(1);
+});

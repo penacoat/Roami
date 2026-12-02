@@ -52,6 +52,20 @@ describe('fixture ApiClient', () => {
     ).rejects.toMatchObject({ code: 'not-found' });
   });
 
+  it('lists only the requested author’s public postcards in fixture mode', async () => {
+    const result = await callApi('listRecommendationsByAuthor', { userId: 'u-maya' });
+    expect(result.recommendations.length).toBeGreaterThan(0);
+    expect(result.recommendations.every((item) => item.author?.id === 'u-maya')).toBe(true);
+    expect(result.recommendations[0]).toMatchObject({
+      status: 'available',
+      place: { id: expect.any(String), name: expect.any(String) },
+      tags: expect.any(Array),
+    });
+    await expect(
+      callApi('listRecommendationsByAuthor', { userId: 'missing' }),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  });
+
   it('refuses a stale trip edit and changes nothing', async () => {
     const { trip } = await callApi('createTrip', {
       city: 'Seattle',
