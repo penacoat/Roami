@@ -52,3 +52,28 @@ it('shows a retry state after a load error and recovers', async () => {
   expect(await screen.findByText('No postcards yet.')).toBeTruthy();
   expect(screen.queryByText('Could not load postcards.')).toBeNull();
 });
+
+// tapping a tag shows only the postcards with that tag
+it('shows only the postcards with the tag you tap', async () => {
+  await callApi('createRecommendation', {
+    placeId: 'p-jazz',
+    description: 'Great show.',
+    tags: ['music'],
+  });
+  await callApi('createRecommendation', {
+    placeId: 'p-kerry',
+    description: 'Best sunset.',
+    tags: ['views'],
+  });
+  await render(<MyPostcards />);
+  await screen.findByText('Great show.');
+
+  // tap "views": only the Kerry Park postcard is left
+  await fireEvent.press(screen.getByText('views'));
+  expect(screen.getByText('Best sunset.')).toBeTruthy();
+  expect(screen.queryByText('Great show.')).toBeNull();
+
+  // tap it again to see all of them
+  await fireEvent.press(screen.getByText('views'));
+  expect(screen.getByText('Great show.')).toBeTruthy();
+});

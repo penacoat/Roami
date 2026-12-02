@@ -9,7 +9,10 @@ import { FindPeople } from '../components/profile/findPeople';
 import { MyPostcards } from '../components/profile/MyPostcards';
 
 /** Account action while the team's full profile feature is being built. */
-export function ProfileScreen({ onSignOut = signOut }: { onSignOut?: () => Promise<void> } = {}) {
+export function ProfileScreen({
+  onSignOut = signOut,
+  refreshKey = 0,
+}: { onSignOut?: () => Promise<void>; refreshKey?: number } = {}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
@@ -32,7 +35,7 @@ export function ProfileScreen({ onSignOut = signOut }: { onSignOut?: () => Promi
       <ScrollView contentContainerStyle={styles.content}>
         <PageSignature title="Profile" />
         <ProfileForm />
-        <MyPostcards />
+        <MyPostcards refreshKey={refreshKey} />
         <FindPeople />
         <Pressable
           accessibilityRole="button"

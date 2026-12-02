@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { buttonOutline } from '../buttonStyles';
 import { callApi } from '../../api';
 import { fonts, palette, type } from '../../design/tokens';
+import { INTEREST_CHOICES } from '../profile/profileForm';
 
 interface Props {
   placeId: string;
@@ -14,9 +15,18 @@ interface Props {
 export function WritePostcard({ placeId, placeName, onSent }: Props) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
-  const [tags, setTags] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
+
+  // tap a tag to pick it, tap again to unpick it
+  function toggleTag(tag: string) {
+    if (tags.includes(tag)) {
+      setTags(tags.filter((item) => item !== tag));
+    } else {
+      setTags([...tags, tag]);
+    }
+  }
 
   async function send() {
     if (note.trim() === '') {
@@ -24,23 +34,15 @@ export function WritePostcard({ placeId, placeName, onSent }: Props) {
       return;
     }
 
-    // tagging postcard categories
-    const tagList = [];
-    for (const tag of tags.split(',')) {
-      if (tag.trim() !== '') {
-        tagList.push(tag.trim());
-      }
-    }
-
     setSending(true);
     try {
       await callApi('createRecommendation', {
         placeId: placeId,
         description: note.trim(),
-        tags: tagList,
+        tags: tags,
       });
       setNote('');
-      setTags('');
+      setTags([]);
       setOpen(false);
       setMessage('Postcard sent! You can find it in Postcards.');
       onSent();
@@ -74,13 +76,20 @@ export function WritePostcard({ placeId, placeName, onSent }: Props) {
         multiline
         style={[styles.input, styles.noteInput]}
       />
-      <TextInput
-        accessibilityLabel="Tags"
-        placeholder="Tags, separated by commas (e.g. coffee, cozy)"
-        value={tags}
-        onChangeText={setTags}
-        style={styles.input}
-      />
+      <Text style={styles.label}>Tags</Text>
+      <View style={styles.chips}>
+        {INTEREST_CHOICES.map((tag) => (
+          <Pressable
+            key={tag}
+            accessibilityRole="button"
+            accessibilityState={{ selected: tags.includes(tag) }}
+            onPress={() => toggleTag(tag)}
+            style={[styles.chip, tags.includes(tag) && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, tags.includes(tag) && styles.chipTextOn]}>{tag}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Text style={styles.message}>{message}</Text>
       <View style={styles.row}>
         <Pressable onPress={send} disabled={sending} style={[styles.button, styles.sendButton]}>
@@ -116,6 +125,25 @@ const styles = StyleSheet.create({
     borderColor: palette.line,
     borderRadius: 8,
     padding: 10,
+  },
+  label: { ...type.caption, color: palette.muted },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    ...buttonOutline,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderRadius: 18,
+  },
+  chipOn: {
+    backgroundColor: palette.primary,
+  },
+  chipText: {
+    ...type.caption,
+    color: palette.primary,
+  },
+  chipTextOn: {
+    color: palette.card,
   },
   noteInput: {
     minHeight: 100,

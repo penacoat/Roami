@@ -28,9 +28,7 @@ export function PlacePostcards({
   onSave: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
-  const [scope, setScope] = useState<'saved' | 'all'>(
-    !highlightedId && saved.length ? 'saved' : 'all',
-  );
+  const [scope, setScope] = useState<'saved' | 'all'>('all');
   const [linkError, setLinkError] = useState('');
   const postcards = scope === 'saved' ? saved : recommendations;
   const ordered = [...postcards].sort(
@@ -39,7 +37,7 @@ export function PlacePostcards({
   return (
     <View style={styles.board}>
       <View style={styles.tabs}>
-        {(['saved', 'all'] as const).map((value) => (
+        {(['all', 'saved'] as const).map((value) => (
           <Pressable
             key={value}
             accessibilityRole="tab"

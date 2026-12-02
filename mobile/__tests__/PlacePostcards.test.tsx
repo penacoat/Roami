@@ -20,6 +20,8 @@ it('groups multiple saved postcards under one place and switches to all public p
       onRemove={remove}
     />,
   );
+  expect(screen.getByRole('tab', { name: 'All postcards' })).toBeSelected();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Saved postcards (2)' }));
   expect(screen.getByRole('tab', { name: 'Saved postcards (2)' })).toBeSelected();
   expect(screen.getByText('Postcard from Maya')).toBeTruthy();
   expect(screen.getByText('Postcard from Jonas')).toBeTruthy();
