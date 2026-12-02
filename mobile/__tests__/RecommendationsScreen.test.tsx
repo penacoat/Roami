@@ -61,9 +61,7 @@ it('follows a postcard author and shows their recommendations in the Following f
   await render(<RecommendationsScreen onOpenPlace={jest.fn()} />);
   await screen.findByLabelText('Read postcard for Jazz Alley by Maya');
   await fireEvent.press(screen.getAllByRole('button', { name: 'Follow Maya' })[0]);
-  await waitFor(() =>
-    expect(screen.getAllByText('Following · Unfollow').length).toBeGreaterThan(0),
-  );
+  await waitFor(() => expect(screen.getAllByLabelText('Unfollow Maya').length).toBeGreaterThan(0));
   await fireEvent.press(screen.getByRole('button', { name: 'Following' }));
   await screen.findByText('Following · Seattle');
   await screen.findByLabelText('Read postcard for Jazz Alley by Maya');

@@ -41,11 +41,18 @@ it('labels postcards that match your interests', async () => {
 it('saves a postcard from the feed', async () => {
   await render(<RecommendationsScreen onOpenPlace={() => {}} />);
   await fireEvent.press(await screen.findByLabelText('Save postcard for Kerry Park'));
-  await screen.findByLabelText('Postcard for Kerry Park saved');
+  await screen.findByLabelText('Unsave postcard for Kerry Park');
 
   const { saved } = await callApi('listSavedPlaces', {});
   const kerrySave = saved.find((item) => item.place.id === 'p-kerry');
   expect(kerrySave?.recommendations.map((rec) => rec.id)).toEqual([kerry.id]);
+
+  // tap the bookmark again to unsave it
+  await fireEvent.press(screen.getByLabelText('Unsave postcard for Kerry Park'));
+  await screen.findByLabelText('Save postcard for Kerry Park');
+  const after = await callApi('listSavedPlaces', {});
+  const kerryAfter = after.saved.find((item) => item.place.id === 'p-kerry');
+  expect(kerryAfter?.recommendations ?? []).toEqual([]);
 });
 
 // show postcard text on saved tab

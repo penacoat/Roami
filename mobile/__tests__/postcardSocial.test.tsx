@@ -20,14 +20,16 @@ beforeEach(() => {
 it('likes and unlikes a postcard in the feed', async () => {
   const before = (await callApi('getLikes', { recommendationIds: ['r2'] })).likes.r2.count;
   await render(<RecommendationsScreen onOpenPlace={() => {}} />);
-  await waitFor(() => expect(screen.getAllByText(`♡ ${before}`).length).toBeGreaterThan(0));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Like postcard for Kerry Park')).toHaveTextContent(`${before}`),
+  );
   await fireEvent.press(screen.getByLabelText('Like postcard for Kerry Park'));
   await screen.findByLabelText('Unlike postcard for Kerry Park');
 
   const { likes } = await callApi('getLikes', { recommendationIds: ['r2'] });
   expect(likes.r2).toEqual({ count: before + 1, likedByMe: true });
   expect(screen.getByLabelText('Unlike postcard for Kerry Park')).toHaveTextContent(
-    `♥ ${before + 1}`,
+    `${before + 1}`,
   );
 
   await fireEvent.press(screen.getByLabelText('Unlike postcard for Kerry Park'));
@@ -93,6 +95,8 @@ it('reports a postcard and shows a failed like', async () => {
       placeName="Kerry Park"
       liked={false}
       likeCount={0}
+      saved={false}
+      onSave={() => {}}
       onToggleLike={async () => {
         throw new Error('offline');
       }}

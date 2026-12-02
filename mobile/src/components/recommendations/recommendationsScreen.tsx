@@ -73,13 +73,21 @@ export function RecommendationsScreen({
     loadMine();
   }, []);
 
-  // saves the postcard (and its place) to the Saved tab
-  async function savePostcard(placeId: string, recommendationId: string) {
+  // saves the postcard to the Saved tab, or takes it out if it's already saved
+  async function toggleSave(placeId: string, recommendationId: string) {
     try {
-      await callApi('savePlace', { placeId: placeId, recommendationId: recommendationId });
-      setSavedIds([...savedIds, recommendationId]);
+      if (savedIds.includes(recommendationId)) {
+        await callApi('removeSavedRecommendation', {
+          placeId: placeId,
+          recommendationId: recommendationId,
+        });
+        setSavedIds(savedIds.filter((id) => id !== recommendationId));
+      } else {
+        await callApi('savePlace', { placeId: placeId, recommendationId: recommendationId });
+        setSavedIds([...savedIds, recommendationId]);
+      }
     } catch {
-      setError('Could not save that postcard. Try again.');
+      setError('Could not update your saved postcards. Try again.');
     }
   }
 
@@ -314,57 +322,39 @@ export function RecommendationsScreen({
               {forYou.includes(rec) && (
                 <Text style={styles.forYou}>★ For you · matches your interests</Text>
               )}
-              <PostcardRecommendation recommendation={rec} onOpenPlace={onOpenPlace} />
-              <PostcardSocial
-                recommendationId={rec.id}
-                placeName={rec.place.name}
-                liked={likes[rec.id]?.likedByMe ?? false}
-                likeCount={likes[rec.id]?.count ?? 0}
-                onToggleLike={() => toggleLike(rec.id)}
-              />
-              {/* save and follow buttons*/}
-              <View style={styles.buttonRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    savedIds.includes(rec.id)
-                      ? `Postcard for ${rec.place.name} saved`
-                      : `Save postcard for ${rec.place.name}`
-                  }
-                  disabled={savedIds.includes(rec.id)}
-                  onPress={() => savePostcard(rec.place.id, rec.id)}
-                  style={styles.follow}
+              <PostcardRecommendation recommendation={rec} onOpenPlace={onOpenPlace}>
+                <PostcardSocial
+                  recommendationId={rec.id}
+                  placeName={rec.place.name}
+                  liked={likes[rec.id]?.likedByMe ?? false}
+                  likeCount={likes[rec.id]?.count ?? 0}
+                  onToggleLike={() => toggleLike(rec.id)}
+                  saved={savedIds.includes(rec.id)}
+                  onToggleSave={() => toggleSave(rec.place.id, rec.id)}
                 >
-                  <Text style={styles.action}>
-                    {savedIds.includes(rec.id) ? 'Saved ✓' : 'Save postcard'}
-                  </Text>
-                </Pressable>
-
-                {rec.author && rec.author.id !== followingUserId && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      followingIds.includes(rec.author.id)
-                        ? `Unfollow ${rec.author.name}`
-                        : `Follow ${rec.author.name}`
-                    }
-                    accessibilityState={{
-                      disabled: pendingFollowId === rec.author.id,
-                      busy: pendingFollowId === rec.author.id,
-                    }}
-
-                    disabled={pendingFollowId === rec.author.id}
-                    onPress={() => void toggleFollow(rec.author!.id, rec.author!.name)}
-                    style={styles.follow}
-                  >
-                    <Text style={styles.action}>
-                      {followingIds.includes(rec.author.id)
-                        ? 'Following · Unfollow'
-                        : `Follow ${rec.author.name}`}
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
+                  {rec.author && rec.author.id !== followingUserId && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        followingIds.includes(rec.author.id)
+                          ? `Unfollow ${rec.author.name}`
+                          : `Follow ${rec.author.name}`
+                      }
+                      accessibilityState={{
+                        disabled: pendingFollowId === rec.author.id,
+                        busy: pendingFollowId === rec.author.id,
+                      }}
+                      disabled={pendingFollowId === rec.author.id}
+                      onPress={() => void toggleFollow(rec.author!.id, rec.author!.name)}
+                      style={styles.follow}
+                    >
+                      <Text style={styles.action}>
+                        {followingIds.includes(rec.author.id) ? 'Following' : 'Follow'}
+                      </Text>
+                    </Pressable>
+                  )}
+                </PostcardSocial>
+              </PostcardRecommendation>
             </View>
           ))
         )}
@@ -420,13 +410,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   follow: {
-    ...buttonOutline,
-    minHeight: 40,
-    paddingHorizontal: 12,
-    marginTop: 6,
-    marginBottom: 12,
+    minHeight: 44,
     justifyContent: 'center',
-    alignSelf: 'flex-end',
   },
   more: {
     ...buttonOutline,
@@ -438,6 +423,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   action: { ...type.action, color: palette.primary },
-  forYou: { ...type.caption, color: palette.red, marginBottom: 4 },
-  buttonRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  forYou: { ...type.caption, color: palette.red, marginTop: 8, marginBottom: 4 },
 });
