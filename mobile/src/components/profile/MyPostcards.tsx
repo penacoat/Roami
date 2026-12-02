@@ -25,7 +25,7 @@ export function MyPostcards() {
     }
   }, []);
 
-   useEffect(() => {
+  useEffect(() => {
     async function firstLoad() {
       try {
         const { recommendations } = await callApi('listMyRecommendations', {});

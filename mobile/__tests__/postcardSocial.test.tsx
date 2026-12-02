@@ -20,7 +20,9 @@ beforeEach(() => {
 it('likes and unlikes a postcard in the feed', async () => {
   const before = (await callApi('getLikes', { recommendationIds: ['r2'] })).likes.r2.count;
   await render(<RecommendationsScreen onOpenPlace={() => {}} />);
-  await waitFor(() => expect(screen.getByLabelText('Like postcard for Kerry Park')).toHaveTextContent(`${before}`));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Like postcard for Kerry Park')).toHaveTextContent(`${before}`),
+  );
   await fireEvent.press(screen.getByLabelText('Like postcard for Kerry Park'));
   await screen.findByLabelText('Unlike postcard for Kerry Park');
 
