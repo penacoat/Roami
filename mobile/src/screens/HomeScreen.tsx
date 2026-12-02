@@ -4,6 +4,9 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { callApi } from '../api';
 import { formatDate } from '../trips/tripDraft';
+import { buttonOutline } from '../components/buttonStyles';
+import { PageSignature } from '../design/PageSignature';
+import { fonts, palette, type } from '../design/tokens';
 
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -90,9 +93,7 @@ export function HomeScreen({
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Roami
-        </Text>
+        <PageSignature title="Home" />
         <Text style={styles.subtitle}>Your next adventure, at a glance.</Text>
         {loading ? (
           <ActivityIndicator accessibilityLabel="Loading your trip" />
@@ -119,13 +120,22 @@ export function HomeScreen({
           </View>
         ) : (
           <View style={styles.card}>
-            <Text style={styles.eyebrow}>
-              {trip.trip.startDate <= today ? 'YOUR TRIP TODAY' : 'UP NEXT'}
-            </Text>
-            <Text style={styles.heading}>{trip.trip.city}</Text>
-            <Text style={styles.body}>
-              {formatDate(trip.trip.startDate)} – {formatDate(trip.trip.endDate)}
-            </Text>
+            {/* top of the card: trip name and dates, with a stamp like a postcard */}
+            <View style={styles.cardTop}>
+              <View style={styles.names}>
+                <Text style={styles.eyebrow}>
+                  {trip.trip.startDate <= today ? 'YOUR TRIP TODAY' : 'UP NEXT'}
+                </Text>
+                <Text style={styles.heading}>{trip.trip.city}</Text>
+                <Text style={styles.body}>
+                  {formatDate(trip.trip.startDate)} – {formatDate(trip.trip.endDate)}
+                </Text>
+              </View>
+              <View style={styles.stamp}>
+                <Text style={styles.stampText}>{trip.trip.city.slice(0, 3).toUpperCase()}</Text>
+              </View>
+            </View>
+            <View style={styles.ruledLine} />
             {trip.trip.startDate <= today && trip.trip.endDate >= today ? (
               <>
                 <Text accessibilityRole="header" style={styles.section}>
@@ -174,23 +184,51 @@ export function HomeScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F3EEE2' },
+  screen: { flex: 1, backgroundColor: palette.paper },
   content: { padding: 20, gap: 12 },
-  title: { color: '#283A70', fontSize: 36, fontWeight: '700' },
-  subtitle: { color: '#505A72', fontSize: 16, marginBottom: 8 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18, gap: 10 },
-  eyebrow: { color: '#505A72', fontSize: 12, fontWeight: '700', letterSpacing: 1 },
-  heading: { color: '#283A70', fontSize: 26, fontWeight: '700' },
-  section: { color: '#283A70', fontSize: 17, fontWeight: '700', marginTop: 8 },
-  body: { color: '#505A72', fontSize: 14, lineHeight: 20 },
-  stop: { color: '#283A70', fontSize: 14, lineHeight: 20 },
+  subtitle: { ...type.body, color: palette.muted, marginBottom: 8 },
+  // the trip card looks like a postcard: cream paper, thin border, thicker bottom edge
+  card: {
+    backgroundColor: palette.card,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderColor: palette.line,
+    padding: 18,
+    gap: 10,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  names: { flex: 1, gap: 4 },
+  stamp: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: palette.red,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    transform: [{ rotate: '4deg' }],
+  },
+  stampText: { fontFamily: fonts.serif, fontSize: 12, color: palette.red },
+  ruledLine: { height: 1, backgroundColor: palette.line },
+  eyebrow: { ...type.caption, color: palette.red, fontWeight: '700', letterSpacing: 1.8 },
+  heading: { fontFamily: fonts.serif, fontSize: 26, color: palette.primary },
+  section: { fontFamily: fonts.serif, fontSize: 18, color: palette.primary, marginTop: 8 },
+  body: { ...type.body, color: palette.muted },
+  stop: {
+    fontFamily: fonts.serif,
+    fontStyle: 'italic',
+    fontSize: 15,
+    lineHeight: 26,
+    color: palette.ink,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.line,
+  },
   button: {
+    ...buttonOutline,
     alignSelf: 'flex-start',
-    borderRadius: 10,
-    backgroundColor: '#283A70',
+    minHeight: 44,
+    justifyContent: 'center',
+    backgroundColor: palette.primary,
     paddingHorizontal: 16,
-    paddingVertical: 11,
     marginTop: 4,
   },
-  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  buttonText: { ...type.action, color: palette.card },
 });

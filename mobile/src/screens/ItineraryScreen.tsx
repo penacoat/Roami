@@ -39,6 +39,7 @@ import {
   stopRange,
 } from '../trips/stopTime';
 import { TimeRangePicker } from '../trips/TimeRangePicker';
+import { findOverlaps } from '../trips/overlaps';
 import { TripMemories } from '../trips/TripMemories';
 import { removeTripPhotos } from '../trips/tripPhotos';
 
@@ -514,6 +515,17 @@ export function ItineraryScreen({
               <Text accessibilityRole="header" style={styles.heading}>
                 {itineraryDayLabel(view.trip.startDate, day)}
               </Text>
+              {/* warn when two activities on this day are at the same time */}
+              {findOverlaps(stops).map(([first, second]) => (
+                <Text
+                  key={`${first.id}-${second.id}`}
+                  accessibilityRole="alert"
+                  style={styles.error}
+                >
+                  ⚠ {stopName(first)} and {stopName(second)} are at the same time. Change one of
+                  their times.
+                </Text>
+              ))}
               <View style={styles.wrap}>
                 {(['list', 'calendar', 'map'] as const).map((value) => (
                   <Pressable
