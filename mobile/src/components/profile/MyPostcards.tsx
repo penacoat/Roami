@@ -5,7 +5,7 @@ import { callApi } from '../../api';
 import { buttonOutline } from '../buttonStyles';
 import { palette, type } from '../../design/tokens';
 
-export function MyPostcards() {
+export function MyPostcards({ refreshKey = 0 }: { refreshKey?: number }) {
   const [recommendations, setRecommendations] = useState<RecommendationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -39,6 +39,7 @@ export function MyPostcards() {
     }
   }, []);
 
+  // load when the screen opens, and again each time the user comes back to the Profile
   useEffect(() => {
     async function firstLoad() {
       try {
@@ -51,7 +52,7 @@ export function MyPostcards() {
       }
     }
     firstLoad();
-  }, []);
+  }, [refreshKey]);
 
   async function remove(recommendationId: string) {
     setDeletingId(recommendationId);
