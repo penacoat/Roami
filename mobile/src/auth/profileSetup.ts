@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
-// Tracks whether saving the user's public profile failed after sign-up. The sign-up
-// screen is already gone by then (signing up signs the user in), so the app shows a
-// banner (ProfileSetupBanner) instead.
+// Tracks profile setup across the auth transition from sign-up to the app.
 let failed = false;
+let signingUp = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -20,6 +19,23 @@ export function clearProfileSetupFailed(): void {
   if (!failed) return;
   failed = false;
   emit();
+}
+
+export function setProfileSignupPending(pending: boolean): void {
+  if (signingUp === pending) return;
+  signingUp = pending;
+  emit();
+}
+
+export function useProfileSignupPending(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => signingUp,
+    () => signingUp,
+  );
 }
 
 export function useProfileSetupFailed(): boolean {
