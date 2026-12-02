@@ -9,11 +9,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, callApi } from '../api';
 import { SharePicker } from '../components/SharePicker';
 import { VisitPlace } from '../components/PlaceJournal';
 import { describeDayStops } from '../logic/stopDetails';
+import { buildTripIcs } from '../logic/tripIcs';
 import { ItineraryMap } from '../trips/ItineraryMap';
 import { PreparationChecklist } from '../trips/PreparationChecklist';
 import { CostEditor, StopInsights } from '../trips/StopInsights';
@@ -69,6 +72,7 @@ export function ItineraryScreen({
   const [proposal, setProposal] = useState<StopChange | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [exportingCalendar, setExportingCalendar] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -144,6 +148,30 @@ export function ItineraryScreen({
 
   function stopName(stop: TripStopView) {
     return stop.place?.name ?? stop.title ?? 'this place';
+  }
+
+  async function addToCalendar() {
+    if (!view || exportingCalendar || !view.stops.some((stop) => stop.startTime !== null)) return;
+    setExportingCalendar(true);
+    setNotice('');
+    try {
+      const city =
+        view.trip.city
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'trip';
+      const file = new File(Paths.cache, `roami-${city}-${Date.now()}.ics`);
+      file.create();
+      await file.write(buildTripIcs(view.trip, view.stops));
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'text/calendar',
+        UTI: 'com.apple.ical.ics',
+      });
+    } catch {
+      setNotice('Could not share the calendar file. Please try again.');
+    } finally {
+      setExportingCalendar(false);
+    }
   }
 
   function remove(stop: TripStopView) {
@@ -229,6 +257,7 @@ export function ItineraryScreen({
   const gaps = timeBetweenActivities(events);
   const insights = new Map(describeDayStops(stops).map((entry) => [entry.stop.id, entry]));
   const canEdit = view?.canEdit !== false;
+  const hasTimedStops = view?.stops.some((stop) => stop.startTime !== null) ?? false;
 
   async function scheduleInCalendar(stop: TripStopView, startTime: string) {
     proposeTime(stop, startTime, stop.visitMinutes, true);
@@ -376,6 +405,27 @@ export function ItineraryScreen({
             <Text style={styles.muted}>
               {formatDate(view.trip.startDate)} – {formatDate(view.trip.endDate)}
             </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{
+                disabled: exportingCalendar || !hasTimedStops,
+                busy: exportingCalendar,
+              }}
+              disabled={exportingCalendar || !hasTimedStops}
+              onPress={() => void addToCalendar()}
+              style={[
+                styles.button,
+                { alignSelf: 'flex-start' },
+                (exportingCalendar || !hasTimedStops) && styles.disabled,
+              ]}
+            >
+              <Text style={styles.buttonText}>
+                {exportingCalendar ? 'Preparing calendar…' : 'Add to calendar'}
+              </Text>
+            </Pressable>
+            {!hasTimedStops && (
+              <Text style={styles.muted}>Schedule a stop to add it to your calendar.</Text>
+            )}
             {view.trip.archivedAt ? (
               <Text style={styles.muted}>
                 Archived. It is out of your main list until you unarchive it.
