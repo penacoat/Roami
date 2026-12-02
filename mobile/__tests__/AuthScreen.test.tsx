@@ -14,7 +14,10 @@ jest.mock('../src/auth/AuthService', () => ({
   sendPasswordReset: jest.fn(),
 }));
 jest.mock('../src/api', () => ({ callApi: jest.fn() }));
-jest.mock('../src/auth/profileSetup', () => ({ reportProfileSetupFailed: jest.fn() }));
+jest.mock('../src/auth/profileSetup', () => ({
+  reportProfileSetupFailed: jest.fn(),
+  setProfileSignupPending: jest.fn(),
+}));
 const mockReset = jest.mocked(sendPasswordReset);
 const mockSignIn = jest.mocked(signIn);
 const mockSignUp = jest.mocked(signUp);

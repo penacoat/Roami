@@ -98,6 +98,15 @@ it('protects deep links, signs in, visits the empty profile, switches real scree
   await fireEvent.changeText(screen.getByLabelText('Email'), 'demo@example.test');
   await fireEvent.changeText(screen.getByLabelText('Password'), 'demo-test-password');
   await fireEvent.press(screen.getByText('Sign in'));
+  await screen.findByText('Choose a username');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+  await screen.findByRole('button', { name: 'Sign in' });
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'demo@example.test');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'demo-test-password');
+  await fireEvent.press(screen.getByText('Sign in'));
+  await screen.findByText('Choose a username');
+  await fireEvent.changeText(screen.getByLabelText('Username'), 'demo_user');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByLabelText('Open Jazz Alley');
   await fireEvent.press(screen.getByLabelText('Profile, tab, 5 of 5'));
   expect(screen.getByRole('header', { name: 'Profile' })).toBeTruthy();
