@@ -69,6 +69,8 @@ it('requires a place and creates a fixture postcard with every field', async () 
   expect(
     screen.getByRole('button', { name: 'Send postcard' }).props.accessibilityState.disabled,
   ).toBe(true);
+  expect(screen.getByText('Location (required)')).toBeTruthy();
+  expect(screen.getByText('Choose a location to continue')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Your note'), 'A lovely sunset.');
   await fireEvent.press(screen.getByText('views'));
   await fireEvent.changeText(screen.getByLabelText('Visit date'), '2026-03-04');
@@ -78,6 +80,10 @@ it('requires a place and creates a fixture postcard with every field', async () 
   );
   await fireEvent.press(screen.getByRole('button', { name: 'Choose location' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Kerry Park, viewpoint' }));
+  expect(screen.queryByText('Choose a location to continue')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Send postcard' }).props.accessibilityState.disabled,
+  ).toBe(false);
   expect(screen.getByLabelText('Your note').props.value).toBe('A lovely sunset.');
   await fireEvent.press(screen.getByRole('button', { name: 'Send postcard' }));
   await waitFor(() => expect(created).toHaveBeenCalled());

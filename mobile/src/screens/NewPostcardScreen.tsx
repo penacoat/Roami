@@ -1,6 +1,15 @@
 import type { CityLocation, PlaceSummary } from '@roami/shared';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { callApi } from '../api';
 import { PlacePicker } from '../components/recommendations/PlacePicker';
@@ -64,30 +73,32 @@ export function NewPostcardScreen({
           </View>
         ) : (
           <>
-            <ScrollView
-              style={picking ? styles.hidden : undefined}
+            <KeyboardAvoidingView
+              style={[styles.formContainer, picking && styles.hidden]}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               accessibilityElementsHidden={picking}
               importantForAccessibility={picking ? 'no-hide-descendants' : 'auto'}
-              keyboardShouldPersistTaps="handled"
             >
-              <PostcardForm
-                placeId={place?.id}
-                onCancel={onBack}
-                onSent={() => onCreated(selectedCity)}
-              >
-                <Text style={styles.label}>Location</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose location"
-                  onPress={() => setPicking(true)}
-                  style={styles.location}
+              <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+                <PostcardForm
+                  placeId={place?.id}
+                  onCancel={onBack}
+                  onSent={() => onCreated(selectedCity)}
                 >
-                  <Text style={styles.action}>
-                    {place ? `${place.name} · ${place.category}` : 'Choose a location'}
-                  </Text>
-                </Pressable>
-              </PostcardForm>
-            </ScrollView>
+                  <Text style={styles.label}>Location (required)</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Choose location"
+                    onPress={() => setPicking(true)}
+                    style={styles.location}
+                  >
+                    <Text style={styles.action}>
+                      {place ? `${place.name} · ${place.category}` : 'Choose a location'}
+                    </Text>
+                  </Pressable>
+                </PostcardForm>
+              </ScrollView>
+            </KeyboardAvoidingView>
             {picking && (
               <PlacePicker
                 initialCity={selectedCity}
@@ -109,6 +120,7 @@ export function NewPostcardScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
   content: { flex: 1, padding: 20 },
+  formContainer: { flex: 1 },
   hidden: { display: 'none' },
   label: { ...type.caption, color: palette.muted },
   location: { minHeight: 44, justifyContent: 'center' },

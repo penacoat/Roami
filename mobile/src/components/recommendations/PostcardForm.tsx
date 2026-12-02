@@ -105,6 +105,11 @@ export function PostcardForm({
   return (
     <View style={styles.card}>
       {children}
+      {!placeId && (
+        <Text accessibilityLiveRegion="polite" style={styles.message}>
+          Choose a location to continue
+        </Text>
+      )}
       {inline && <Text style={styles.title}>Postcard about {placeName}</Text>}
       <TextInput
         accessibilityLabel="Your note"
