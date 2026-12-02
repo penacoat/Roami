@@ -8,17 +8,28 @@ import { ProfileCard } from './profileCard';
 import { getProfilePhoto, pickProfilePhoto } from './profilePhotos';
 
 // interests people can pick from for their profile
-const INTEREST_CHOICES = [
+export const INTEREST_CHOICES = [
   'coffee',
+  'tea',
   'food',
+  'dessert',
   'museums',
   'art',
+  'architecture',
   'parks',
+  'gardens',
+  'beaches',
+  'outdoors',
+  'walking',
   'views',
   'music',
   'nightlife',
+  'theater',
   'books',
+  'study',
   'shopping',
+  'date spot',
+  'free',
 ];
 
 // editing the name, username, bio, and interests

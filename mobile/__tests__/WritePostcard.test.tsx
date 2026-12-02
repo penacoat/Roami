@@ -14,14 +14,17 @@ it('sends a postcard and it shows up in the feed', async () => {
   await render(<WritePostcard placeId="p-kerry" placeName="Kerry Park" onSent={() => sent++} />);
   await fireEvent.press(screen.getByText('✎ Write a postcard'));
   await fireEvent.changeText(screen.getByLabelText('Your note'), 'Go at sunset, bring a jacket.');
-  await fireEvent.changeText(screen.getByLabelText('Tags'), 'views, , sunset');
+  await fireEvent.press(screen.getByText('views'));
+  await fireEvent.press(screen.getByText('music'));
+  await fireEvent.press(screen.getByText('music')); // tapping again unpicks it
+  await fireEvent.press(screen.getByText('parks'));
   await fireEvent.press(screen.getByText('Send postcard'));
   await screen.findByText('Postcard sent! You can find it in Postcards.');
   expect(sent).toBe(1);
 
   const { items } = await callApi('getFeed', { city: 'Seattle' });
   const mine = items.find((item) => item.description === 'Go at sunset, bring a jacket.');
-  expect(mine?.tags).toEqual(['views', 'sunset']);
+  expect(mine?.tags).toEqual(['views', 'parks']);
 });
 
 it('asks for a note before sending', async () => {
