@@ -256,15 +256,11 @@ export function SavedPlacesScreen({ refreshKey, onOpenPlace, onExplore }: Props)
                     {item.recommendations.length} saved{' '}
                     {item.recommendations.length === 1 ? 'postcard' : 'postcards'} →
                   </Text>
-                  <Text style={styles.message} numberOfLines={2}>
-                    {[
-                      ...new Set(
-                        item.recommendations.map(
-                          (rec) => rec.author?.name ?? 'Unavailable postcard',
-                        ),
-                      ),
-                    ].join(' · ')}
-                  </Text>
+                  {item.recommendations.map((rec) => (
+                    <Text key={rec.id} style={styles.message} numberOfLines={3}>
+                      {rec.author?.name ?? 'Unavailable postcard'}: “{rec.description}”
+                    </Text>
+                  ))}
                 </Pressable>
               )}
               {trips.map((trip) => {

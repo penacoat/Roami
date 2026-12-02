@@ -22,6 +22,7 @@ import { PlacePostcards, isWebLink } from './PlacePostcards';
 import { hasCoordinates } from './mapUtils';
 import { placeActionStyles } from '../../components/placeActionStyles';
 import { WritePostcard } from '../../components/recommendations/WritePostcard';
+import { CommentList } from '../../components/recommendations/commentList';
 
 interface Props {
   place: PlaceSummary;
@@ -252,6 +253,8 @@ export function PlaceDetails({
           placeName={place.name}
           onSent={() => setRetry((value) => value + 1)}
         />
+        <Text style={styles.questionsTitle}>Questions</Text>
+        <CommentList targetType="place" targetId={place.id} questions />
         {place.id.startsWith('osm-') && (
           <Text style={styles.hours}>© OpenStreetMap contributors</Text>
         )}
@@ -291,6 +294,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, minHeight: 0 },
   bodyContent: { padding: 16, paddingTop: 10, paddingBottom: 24, gap: 12 },
   hours: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  questionsTitle: { fontSize: 18, fontFamily: fonts.serif, color: colors.ink },
   postcard: {
     backgroundColor: colors.white,
     borderWidth: 1,
