@@ -59,3 +59,16 @@ it('queries by exactly authorId so the owner can list all their postcards', asyn
     filters: [{ field: 'authorId', op: '==', value: 'alice' }],
   });
 });
+
+it('queries another author with both author and active-status filters', async () => {
+  const getDocs = jest.spyOn(firestoreModule, 'getDocs');
+  const recommendations = await repository.listActiveByAuthor('alice');
+  expect(recommendations.map((item) => item.id)).toEqual(['alice-active']);
+  expect(getDocs.mock.calls[0]?.[0]).toMatchObject({
+    collection: 'recommendations',
+    filters: [
+      { field: 'authorId', op: '==', value: 'alice' },
+      { field: 'moderationStatus', op: '==', value: 'active' },
+    ],
+  });
+});

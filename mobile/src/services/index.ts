@@ -26,6 +26,7 @@ import {
   createRecommendation,
   deleteRecommendation,
   listMyRecommendations,
+  listRecommendationsByAuthor,
 } from './RecommendationService';
 import {
   addFixedActivity,
@@ -86,6 +87,7 @@ export function registerServices(): void {
     createRecommendation,
     deleteRecommendation,
     listMyRecommendations,
+    listRecommendationsByAuthor,
     savePlace,
     listSavedPlaces,
     updateSavedNote,

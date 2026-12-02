@@ -5,6 +5,8 @@ import type {
   DeleteRecommendationResponse,
   ListMyRecommendationsRequest,
   ListMyRecommendationsResponse,
+  ListRecommendationsByAuthorRequest,
+  ListRecommendationsByAuthorResponse,
   Recommendation,
 } from '@roami/shared';
 
@@ -17,8 +19,10 @@ import {
   deleteRecommendation as removeRecommendation,
   getRecommendationsByIds,
   listByAuthor,
+  listActiveByAuthor,
   newRecommendationId,
 } from '../repositories/RecommendationRepository';
+import { getProfileById } from '../repositories/UserRepository';
 import { toRecommendationViews } from './recommendationViews';
 
 function mapFirestoreError(error: unknown): unknown {
@@ -109,6 +113,23 @@ export async function listMyRecommendations(
     const places = await getPlacesByIds(
       recommendations.map((recommendation) => recommendation.placeId),
     );
+    return { recommendations: await toRecommendationViews(recommendations, places) };
+  } catch (error) {
+    throw mapFirestoreError(error);
+  }
+}
+
+export async function listRecommendationsByAuthor(
+  request: ListRecommendationsByAuthorRequest,
+): Promise<ListRecommendationsByAuthorResponse> {
+  if (!getCurrentUserId()) throw new ApiError('unauthenticated', 'Sign in to continue.');
+  const userId = typeof request.userId === 'string' ? request.userId.trim() : '';
+  if (!userId) throw new ApiError('invalid-argument', 'Choose a user.');
+
+  try {
+    if (!(await getProfileById(userId))) throw new ApiError('not-found', 'No such user.');
+    const recommendations = await listActiveByAuthor(userId);
+    const places = await getPlacesByIds(recommendations.map((item) => item.placeId));
     return { recommendations: await toRecommendationViews(recommendations, places) };
   } catch (error) {
     throw mapFirestoreError(error);

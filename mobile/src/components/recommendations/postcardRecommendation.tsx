@@ -8,6 +8,7 @@ import { PLACE_PHOTOS } from './placePhotos';
 interface Props {
   recommendation: RecommendationView;
   onOpenPlace: (placeId: string, recommendationId: string) => void;
+  onOpenAuthor?: (userId: string) => void;
   children?: React.ReactNode;
 }
 
@@ -59,7 +60,12 @@ function firstSentence(text: string): string {
   return match ? match[0].trim() : text;
 }
 
-export function PostcardRecommendation({ recommendation, onOpenPlace, children }: Props) {
+export function PostcardRecommendation({
+  recommendation,
+  onOpenPlace,
+  onOpenAuthor,
+  children,
+}: Props) {
   const [showBack, setShowBack] = useState(false);
 
   const name = recommendation.author?.name ?? 'A fellow traveler';
@@ -76,13 +82,26 @@ export function PostcardRecommendation({ recommendation, onOpenPlace, children }
     <View style={styles.postLayout}>
       {/* header */}
       <View style={styles.header}>
-        <View style={styles.avatar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`View profile: ${name}`}
+          disabled={!recommendation.author || !onOpenAuthor}
+          onPress={() => recommendation.author && onOpenAuthor?.(recommendation.author.id)}
+          style={styles.avatar}
+        >
           <View style={styles.avatarRing}>
             <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
           </View>
-        </View>
+        </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.username}>Postcard from {name}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`View profile: ${name}`}
+            disabled={!recommendation.author || !onOpenAuthor}
+            onPress={() => recommendation.author && onOpenAuthor?.(recommendation.author.id)}
+          >
+            <Text style={styles.username}>Postcard from {name}</Text>
+          </Pressable>
           <Text style={styles.meta}>
             {sample ? 'Sample postcard · ' : ''}
             {date}
