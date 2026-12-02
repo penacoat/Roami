@@ -41,7 +41,8 @@
         {
           "locationWhenInUsePermission": "Allow Roami to find your city when you choose your current location."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "scheme": "roami"
   }

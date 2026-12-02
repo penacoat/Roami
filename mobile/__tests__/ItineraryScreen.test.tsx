@@ -109,6 +109,14 @@ it('displays saved starting locations and walking preferences without claiming r
   ).toBeOnTheScreen();
 });
 
+it('disables calendar export and explains when no stops have times', async () => {
+  const tripId = await tripWithTwoStops();
+  await show(tripId);
+
+  expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeDisabled();
+  expect(screen.getByText('Schedule a stop to add it to your calendar.')).toBeOnTheScreen();
+});
+
 it('rearranges stops within a day', async () => {
   const tripId = await tripWithTwoStops();
   await show(tripId);
