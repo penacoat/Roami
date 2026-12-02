@@ -19,16 +19,26 @@ import { matchesInterests } from './forYou';
 import { PostcardSocial } from './postcardSocial';
 import { PageSignature } from '../../design/PageSignature';
 import { palette, type } from '../../design/tokens';
+import { WritePostcardButton } from './WritePostcardButton';
+import { usePostcardChanges } from '../../hooks/usePostcardChanges';
 
 function belongsToCity(item: RecommendationView, city: CityLocation) {
-  return city.cityId ? item.place.cityId === city.cityId : nearCity(item.place, city);
+  if (city.cityId && item.place.cityId) return item.place.cityId === city.cityId;
+  return (
+    !Number.isFinite(item.place.latitude) ||
+    !Number.isFinite(item.place.longitude) ||
+    nearCity(item.place, city)
+  );
 }
 
 export function RecommendationsScreen({
   onOpenPlace,
+  onWritePostcard,
 }: {
   onOpenPlace: (placeId: string, recommendationId: string) => void;
+  onWritePostcard?: () => void;
 }) {
+  const { version: postcardVersion, notice, change, clearNotice } = usePostcardChanges('postcards');
   const { city, setCity } = useCity();
   const [followingOnly, setFollowingOnly] = useState(false);
   const [items, setRecommendations] = useState<RecommendationView[]>([]);
@@ -51,6 +61,13 @@ export function RecommendationsScreen({
   const generation = useRef(0);
   const [interests, setInterests] = useState<string[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (change?.origin === 'postcards') {
+      setFollowingOnly(false);
+      if (change.city) setCity(change.city);
+    }
+  }, [change, setCity]);
 
   // load your interests and which postcards you've saved
   useEffect(() => {
@@ -177,7 +194,7 @@ export function RecommendationsScreen({
       active = false;
       generation.current += 1;
     };
-  }, [loadKey, refresh, city, followingOnly]);
+  }, [loadKey, refresh, city, followingOnly, postcardVersion]);
 
   async function loadMore() {
     if (nextCursor === null || loadingMore || loading || refreshing) return;
@@ -256,7 +273,22 @@ export function RecommendationsScreen({
           />
         }
       >
-        <PageSignature title="Postcards" />
+        <View style={styles.header}>
+          <View style={styles.headerTitle}>
+            <PageSignature title="Postcards" />
+          </View>
+          <WritePostcardButton
+            onPress={() => {
+              clearNotice();
+              onWritePostcard?.();
+            }}
+          />
+        </View>
+        {notice && (
+          <Text accessibilityLiveRegion="polite" style={styles.notice}>
+            Postcard sent!
+          </Text>
+        )}
         <View style={styles.city}>
           <CitySelector city={city} onSelect={setCity} />
         </View>
@@ -395,6 +427,8 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
   },
+  header: { flexDirection: 'row', alignItems: 'flex-start' },
+  headerTitle: { flex: 1 },
   city: { marginBottom: 12 },
   feedTabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   feedTab: { ...buttonOutline, paddingHorizontal: 12, paddingVertical: 8 },

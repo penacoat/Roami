@@ -12,7 +12,8 @@ import { MyPostcards } from '../components/profile/MyPostcards';
 export function ProfileScreen({
   onSignOut = signOut,
   refreshKey = 0,
-}: { onSignOut?: () => Promise<void>; refreshKey?: number } = {}) {
+  onWritePostcard,
+}: { onSignOut?: () => Promise<void>; refreshKey?: number; onWritePostcard?: () => void } = {}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
@@ -35,7 +36,7 @@ export function ProfileScreen({
       <ScrollView contentContainerStyle={styles.content}>
         <PageSignature title="Profile" />
         <ProfileForm />
-        <MyPostcards refreshKey={refreshKey} />
+        <MyPostcards refreshKey={refreshKey} onWritePostcard={onWritePostcard} />
         <FindPeople />
         <Pressable
           accessibilityRole="button"

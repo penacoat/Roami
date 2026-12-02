@@ -74,6 +74,7 @@ function Root({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Protected guard={Boolean(user)}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-trip" />
+          <Stack.Screen name="new-postcard" />
           <Stack.Screen name="itinerary/[tripId]" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>

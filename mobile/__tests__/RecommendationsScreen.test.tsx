@@ -3,11 +3,12 @@ import { beforeEach, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import * as api from '../src/api/ApiClient';
-import { resetFixtures } from '../src/api';
+import { callApi, resetFixtures } from '../src/api';
 import { RecommendationsScreen } from '../src/components/recommendations/recommendationsScreen';
 import { CityProvider, useCity } from '../src/cities/CityProvider';
 import { testCities } from '../test-utils/cities';
 import { Pressable } from 'react-native';
+import { notifyPostcardCreated } from '../src/hooks/usePostcardChanges';
 
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -30,6 +31,74 @@ it('flips the existing postcard and opens its actual catalog place', async () =>
   await screen.findByLabelText('Show photo for Jazz Alley by Maya');
   await fireEvent.press(screen.getByLabelText('See place: Jazz Alley, recommended by Maya'));
   expect(open).toHaveBeenCalledWith('p-jazz', 'r1');
+});
+
+it('opens creation and refreshes the feed after success, leaving Following mode', async () => {
+  const open = jest.fn();
+  await render(<RecommendationsScreen onOpenPlace={jest.fn()} onWritePostcard={open} />);
+  await screen.findByLabelText('Read postcard for Jazz Alley by Maya');
+  await fireEvent.press(screen.getByRole('button', { name: 'Following' }));
+  await screen.findByText('Following · Seattle');
+  await fireEvent.press(screen.getByRole('button', { name: 'Write a postcard' }));
+  expect(open).toHaveBeenCalledTimes(1);
+  await callApi('createRecommendation', {
+    placeId: 'p-kerry',
+    description: 'A new postcard',
+    tags: [],
+  });
+  await act(() => notifyPostcardCreated('postcards'));
+  await screen.findByLabelText('Read postcard for Kerry Park by Test User');
+  expect(screen.queryByText('Following · Seattle')).toBeNull();
+  expect(screen.getByText('Postcard sent!')).toBeTruthy();
+});
+
+it('uses the selected city when returning to the postcard feed', async () => {
+  await render(
+    <CityProvider>
+      <RecommendationsScreen onOpenPlace={jest.fn()} />
+    </CityProvider>,
+  );
+  await screen.findByLabelText('Read postcard for Jazz Alley by Maya');
+  await act(() => notifyPostcardCreated('postcards', testCities[1]));
+  await screen.findByText('No postcards for Portland yet.');
+});
+
+it('keeps nearby manual places visible when the selected city has a boundary ID', async () => {
+  function SelectBoundaryCity() {
+    const { setCity } = useCity();
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Select Seattle boundary"
+        onPress={() => setCity({ ...testCities[0], cityId: 'osm-relation-1' })}
+      />
+    );
+  }
+  await render(
+    <CityProvider>
+      <SelectBoundaryCity />
+      <RecommendationsScreen onOpenPlace={jest.fn()} />
+    </CityProvider>,
+  );
+  await screen.findByLabelText('Read postcard for Jazz Alley by Maya');
+  await fireEvent.press(screen.getByRole('button', { name: 'Select Seattle boundary' }));
+  await screen.findByLabelText('Read postcard for Jazz Alley by Maya');
+});
+
+it('keeps a catalog postcard visible when the place has no coordinates', async () => {
+  const original = api.callApi;
+  const { items } = await original('getFeed', { city: 'Seattle' });
+  const jazz = items.find((item) => item.place.id === 'p-jazz')!;
+  jest.spyOn(api, 'callApi').mockImplementation((name, request) => {
+    if (name === 'getFeed') {
+      return Promise.resolve({
+        items: [{ ...jazz, place: { ...jazz.place, latitude: NaN, longitude: NaN } }],
+      });
+    }
+    return original(name, request);
+  });
+  await render(<RecommendationsScreen onOpenPlace={jest.fn()} />);
+  await screen.findByLabelText(`Read postcard for Jazz Alley by ${jazz.author!.name}`);
 });
 
 it('shows a feed failure and recovers through retry', async () => {

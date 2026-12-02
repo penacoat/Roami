@@ -4,6 +4,9 @@ import { RecommendationsScreen } from '../../components/recommendations/recommen
 export default function PostcardsRoute() {
   return (
     <RecommendationsScreen
+      onWritePostcard={() =>
+        router.push({ pathname: '/new-postcard', params: { from: 'postcards' } })
+      }
       onOpenPlace={(placeId, recommendationId) =>
         router.navigate({ pathname: '/', params: { placeId, recommendationId } })
       }

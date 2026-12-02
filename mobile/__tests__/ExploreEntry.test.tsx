@@ -13,6 +13,8 @@ import ItineraryRoute from '../src/app/itinerary/[tripId]';
 import SavedRoute from '../src/app/(tabs)/saved';
 import ProfileRoute from '../src/app/(tabs)/profile';
 import { callApi, resetFixtures } from '../src/api';
+import HomeRoute from '../src/app/(tabs)/home';
+import NewPostcardRoute from '../src/app/new-postcard';
 
 jest.mock('../src/cities/citySearch', () => ({
   searchCities: async ({ query }: { query: string }) => ({
@@ -197,4 +199,42 @@ it('protects deep links, signs in, visits the empty profile, switches real scree
   await screen.findByRole('button', { name: 'Sign in' });
   expect(screen).toHavePathname('/sign-in');
   expect(screen.queryByLabelText('Postcards, tab, 2 of 5')).toBeNull();
+}, 20000);
+
+it('creates a postcard from Profile and returns to a refreshed list', async () => {
+  await renderRouter(
+    {
+      _layout: App,
+      'sign-in': SignIn,
+      '(tabs)/_layout': AppTabs,
+      '(tabs)/home': HomeRoute,
+      '(tabs)/index': ExploreRoute,
+      '(tabs)/postcards': PostcardsRoute,
+      '(tabs)/trip': NewTripRoute,
+      '(tabs)/saved': SavedRoute,
+      '(tabs)/profile': ProfileRoute,
+      'new-trip': CreateTripRoute,
+      'new-postcard': NewPostcardRoute,
+      'itinerary/[tripId]': ItineraryRoute,
+    },
+    { initialUrl: '/' },
+  );
+  await screen.findByRole('button', { name: 'Sign in' });
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'demo@example.test');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'demo-test-password');
+  await fireEvent.press(screen.getByText('Sign in'));
+  await screen.findByLabelText('Open Jazz Alley');
+  await fireEvent.press(screen.getByLabelText('Profile, tab, 6 of 6'));
+  await screen.findByText('No postcards yet.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Write a postcard' }));
+  expect(screen).toHavePathname('/new-postcard');
+  await fireEvent.press(screen.getByRole('button', { name: 'Choose location' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Kerry Park, viewpoint' }));
+  await fireEvent.changeText(screen.getByLabelText('Your note'), 'A new postcard from my profile.');
+  const sending = fireEvent.press(screen.getByRole('button', { name: 'Send postcard' }));
+  await jest.advanceTimersByTimeAsync(300);
+  await sending;
+  expect(screen).toHavePathname('/profile');
+  await screen.findByText('A new postcard from my profile.');
+  expect(screen.getByText('Postcard sent!')).toBeTruthy();
 }, 20000);

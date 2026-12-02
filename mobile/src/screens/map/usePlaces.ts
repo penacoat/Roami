@@ -7,7 +7,7 @@ import {
   notifySavedPlacesChanged,
   useSavedPlacesChangeVersion,
 } from '../../hooks/useSavedPlacesChanges';
-import { rankExplorePlaces } from '../../logic/exploreSearch';
+import { filterExplorePlaces } from '../../logic/exploreSearch';
 import { categoryName, hasCoordinates } from './mapUtils';
 
 const NO_PLACES: PlaceSummary[] = [];
@@ -170,19 +170,16 @@ export function usePlaces(city: string, savedRefreshKey: number, location?: City
   }, [results]);
   const visible = useMemo(
     () =>
-      rankExplorePlaces(
+      filterExplorePlaces(
         places.filter(
           (place) =>
             (!savedOnly || savedPlaces.has(place.id)) &&
-            (category === null || categoryName(place.category) === category) &&
-            (!text ||
-              `${place.name} ${place.category}`.toLowerCase().includes(text.toLowerCase()) ||
-              matches.has(place.id)),
+            (category === null || categoryName(place.category) === category),
         ),
         text,
         results,
       ),
-    [places, savedOnly, savedPlaces, category, text, matches, results],
+    [places, savedOnly, savedPlaces, category, text, results],
   );
   const pins = useMemo(() => visible.filter(hasCoordinates), [visible]);
   async function changeSaved(placeId: string, remove: boolean, recommendationId?: string) {
