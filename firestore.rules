@@ -410,8 +410,8 @@ service cloud.firestore {
 
     // Public content: removed or hidden items are visible only to their author.
     match /recommendations/{id} {
-      allow read: if signedIn()
-        && (resource.data.moderationStatus == 'active' || isUser(resource.data.authorId));
+      allow get, list: if signedIn()
+        && (resource.data.moderationStatus == 'active' || request.auth.uid == resource.data.authorId);
       allow create: if signedIn()
         && validRecommendation(id, request.auth.uid, request.resource.data)
         && request.resource.data.moderationStatus == 'active'
@@ -421,7 +421,7 @@ service cloud.firestore {
         && request.resource.data.placeId == resource.data.placeId
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.moderationStatus == resource.data.moderationStatus;
-      allow delete: if isUser(resource.data.authorId);
+      allow delete: if signedIn() && request.auth.uid == resource.data.authorId;
     }
 
     match /comments/{id} {

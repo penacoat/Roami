@@ -4,7 +4,11 @@ import type { CreateRecommendationRequest } from '@roami/shared';
 
 import { ApiError } from '../src/api';
 import * as recommendationRepository from '../src/repositories/RecommendationRepository';
-import { createRecommendation } from '../src/services/RecommendationService';
+import {
+  createRecommendation,
+  deleteRecommendation,
+  listMyRecommendations,
+} from '../src/services/RecommendationService';
 import { fake } from '../test-utils/fakeFirestore';
 
 jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore').firestoreModule);
@@ -33,6 +37,20 @@ function seedPlace(id: string) {
     missingFields: ['openingHours'],
     source: { provider: 'manual', providerId: null, retrievedAt: '2026-10-01T12:00:00Z' },
     updatedAt: '2026-10-01T12:00:00Z',
+  });
+}
+
+function seedRecommendation(id: string, authorId: string, createdAt: string) {
+  fake.seed(`recommendations/${id}`, {
+    id,
+    authorId,
+    placeId: 'p-cafe',
+    description: `Postcard ${id}`,
+    tags: ['coffee'],
+    visitDate: null,
+    sourceLinks: [],
+    moderationStatus: 'active',
+    createdAt,
   });
 }
 
@@ -137,5 +155,69 @@ describe('createRecommendation', () => {
       .mockRejectedValue(permissionDenied);
 
     await rejectsWith(createRecommendation(request), 'permission-denied');
+  });
+});
+
+describe('deleteRecommendation', () => {
+  it('deletes the signed-in user’s postcard', async () => {
+    seedRecommendation('mine', 'alice', '2026-10-30T12:00:00Z');
+    fake.seed('savedPlaces/alice_p-cafe', {
+      id: 'alice_p-cafe',
+      userId: 'alice',
+      placeId: 'p-cafe',
+      recommendationIds: ['mine'],
+      personalNote: 'Keep this note',
+      createdAt: '2026-10-30T12:00:00Z',
+    });
+    fake.seed('trips/alice-trip', { id: 'alice-trip', ownerId: 'alice', revision: 1 });
+    fake.seed('tripStops/alice-stop', {
+      id: 'alice-stop',
+      tripId: 'alice-trip',
+      recommendationIds: ['mine'],
+    });
+
+    await expect(deleteRecommendation({ recommendationId: 'mine' })).resolves.toEqual({
+      deleted: true,
+    });
+    expect(fake.get('recommendations/mine')).toBeUndefined();
+    expect(fake.get('savedPlaces/alice_p-cafe')).toBeDefined();
+    expect(fake.get('tripStops/alice-stop')).toBeDefined();
+  });
+
+  it('denies deleting another user’s postcard', async () => {
+    seedRecommendation('theirs', 'bob', '2026-10-30T12:00:00Z');
+
+    await rejectsWith(deleteRecommendation({ recommendationId: 'theirs' }), 'permission-denied');
+    expect(fake.get('recommendations/theirs')).toBeDefined();
+  });
+
+  it('returns not-found for a missing postcard', async () => {
+    await rejectsWith(deleteRecommendation({ recommendationId: 'missing' }), 'not-found');
+  });
+
+  it('requires sign-in', async () => {
+    fake.uid = null;
+    await rejectsWith(deleteRecommendation({ recommendationId: 'mine' }), 'unauthenticated');
+  });
+});
+
+describe('listMyRecommendations', () => {
+  it('returns only the caller’s postcards, newest first, with place details', async () => {
+    seedRecommendation('older', 'alice', '2026-10-29T12:00:00Z');
+    seedRecommendation('newer', 'alice', '2026-10-30T12:00:00Z');
+    seedRecommendation('other', 'bob', '2026-10-31T12:00:00Z');
+
+    const { recommendations } = await listMyRecommendations({});
+
+    expect(recommendations.map((item) => item.id)).toEqual(['newer', 'older']);
+    expect(recommendations[0]).toMatchObject({
+      place: { id: 'p-cafe', name: 'Cafe' },
+      author: { id: 'alice', name: 'Alice' },
+    });
+  });
+
+  it('requires sign-in', async () => {
+    fake.uid = null;
+    await rejectsWith(listMyRecommendations({}), 'unauthenticated');
   });
 });

@@ -12,16 +12,16 @@ These are the user flows wired from the app to Firebase. Follow the [Run](#run) 
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Sign up/sign in, persist the session, and sign out             | **Operational.** The auth screen uses Firebase Authentication. Sign-up calls `ensureProfile` through `callApi`; the registered profile service writes through its repository to Firestore, subject to Firestore rules.                                                                                   | Start the local emulators and app below, create an account, and check Authentication and Firestore in the Emulator UI. |
 | Explore places, search recommendations, and open place details | **Operational.** Explore loads the shared catalog, ranks search results, and supports category and saved-only filters. Importing or refreshing OSM cities is restricted to accounts with the trusted `catalogEditor` claim; all signed-in users can read seeded/imported places. Place details include active recommendations. | In Explore, search for a place or recommendation (for example, `jazz`), change category/saved filters, and open a pin. |
-| Save and unsave a place or recommendation                      | **Operational.** Explore and Saved use live Firestore-backed save services. Personal saved-place notes are not editable in the UI.                                                                                                                                                                       | Save a place or recommendation from Explore, then open Saved. Unsave from either screen.                               |
+| Save and unsave a place or recommendation                      | **Operational.** Explore and Saved use live Firestore-backed save services. Saved lets users add, edit, and clear private notes.                                                                                                                                                                        | Save a place or recommendation from Explore, then open Saved. Unsave from either screen.                               |
 | Browse recommendation postcards                                | **Operational.** The Postcards tab reads the live feed for the selected city; cards can be flipped and “See place” opens the matching Explore details. Saving a recommendation is available from the details view.                                                                                       | Open Postcards, choose a city, flip a card, tap See place, then inspect or save the recommendation.                    |
 | Follow contributors and browse their recommendations           | **Operational.** Signed-in users can follow/unfollow postcard authors; the Following feed includes only followed contributors' recommendations for the selected city. Users cannot follow themselves.                                                                                                    | Open Postcards, select Following, then follow or unfollow a contributor from a card.                                   |
-| Create trips and manage itineraries                            | **Operational.** Create and open trips; add places or fixed activities; view by day, calendar, or map; generate and compare itinerary options; set times; move/reorder or remove stops; archive and restore trips. Legacy trips without preferences remain supported.                                    | Create a trip from Itineraries, add catalog places, create a fixed activity, and archive/restore a trip.               |
+| Create trips and manage itineraries                            | **Operational.** Itineraries lists trips and starts trip creation. Create trips with dates and daily hours, plus optional starting locations and walking limits; open an itinerary by day, calendar, or map; add places or fixed activities; compare options; set times; move/reorder or remove stops; archive and restore trips. Legacy trips without preferences remain supported. | Create a trip from Itineraries, add catalog places, create a fixed activity, and archive/restore a trip.               |
 | Set trip starting point and walking preference                 | **Operational as stored preferences.** Trip creation accepts a label-only starting location and a maximum walking distance or duration; the itinerary displays them. Optional coordinates are supported by the model/API, not collected in UI. Walking routes and limits are not calculated or enforced. | Create a trip with a starting location and/or walking preference, then view its itinerary.                             |
 | View current/upcoming trip dashboard                           | **Operational.** Home shows the user's current or next trip, dates, today's stops, and upcoming activities, with empty, loading, error, and retry states.                                                                                                                                                | Open the Home tab and use Open itinerary.                                                                              |
 | Record visits and personal place rankings                      | **Operational.** Users can mark a place visited and maintain their own category rankings from place details, itinerary stops, and the Saved journal. These are personal records, not a global leaderboard.                                                                                               | Open place details or Saved, then use the visit/journal controls.                                                      |
 | Edit a profile                                                 | **API service only.** `getProfile` and `updateProfile` are registered, but the Profile tab currently exposes sign-out only. Sign-up creates a basic profile.                                                                                                                                             | Profile editing is not available in the app.                                                                           |
 | Add, edit, or clear a private saved-place note                 | **Operational.** Saved uses the live `updateSavedNote` service; notes are private to the owner under Firestore rules.                                                                                                                                                                                    | Open Saved, add or edit a note, then clear it by saving an empty note.                                                 |
-| Create a recommendation                                        | **API service only.** `createRecommendation` writes through its registered service, but there is no contribution screen.                                                                                                                                                                                 | No contribution flow is available.                                                                                     |
+| Create a recommendation                                        | **Operational.** From place details, users can write a postcard recommendation; `WritePostcard` submits it through `createRecommendation`.                                                                                                                                                              | Open a place's details, tap Write a postcard, and send a recommendation.                                               |
 | Other social features                                          | **Not available as app features.** Likes, comments, collections, blocks, and reports have models and/or Firestore rules but no corresponding app flows.                                                                                                                                                  | Not available in the app.                                                                                              |
 
 ### API registration and screen call sites
@@ -36,7 +36,7 @@ Every app API call used in live mode has a registered handler in `registerServic
 | `getPlace`                                                      |                      Yes | Explore place details                                |
 | `getFeed`                                                       |                      Yes | Postcards (Everyone or Following)                    |
 | `getFollowing`, `followUser`, `unfollowUser`                    |                      Yes | Postcards                                            |
-| `createRecommendation`                                          |                      Yes | No contribution screen                               |
+| `createRecommendation`                                          |                      Yes | Place details (`WritePostcard`)                     |
 | `savePlace`, `listSavedPlaces`, `removeSavedPlace`              |                      Yes | Explore, place details, and Saved                    |
 | `updateSavedNote`                                               |                      Yes | Saved                                                |
 | `createTrip`                                                    |                      Yes | Itineraries                                          |
@@ -77,7 +77,11 @@ Once the app is running (see [Run](#run)), this walks through the main flow on a
 | macOS with Xcode    | iOS Simulator                         | Install Xcode and its command-line tools. Not required when using a physical iPhone with Expo Go.                                                            |
 | iPhone with Expo Go | Run on a physical iOS device          | Install the current Expo Go app from the App Store.                                                                                                          |
 
-On macOS, install a Java 21 JDK (for example, [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21)). In a new terminal, set and verify `JAVA_HOME`:
+**Supported platforms.** Roami is developed on macOS. Commands in this README are for macOS (zsh or bash), and a Windows (PowerShell) version is given wherever the command differs. The team has not tested the Windows steps. Running on an iPhone with Expo Go works from either system; the iOS Simulator needs a Mac with Xcode.
+
+Install a Java 21 JDK (for example, [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21)). Then, in a new terminal, set and verify `JAVA_HOME`.
+
+**macOS:**
 
 ```bash
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
@@ -85,7 +89,22 @@ java -version
 echo "$JAVA_HOME"
 ```
 
-If that works, add the `JAVA_HOME` export to your shell profile (for example, `~/.zshrc`) so new terminals also use Java 21. A Firebase account or global Firebase CLI install is not required for local build, tests, or emulator use; `npx` downloads the CLI when needed.
+If that works, add the `JAVA_HOME` export to your shell profile (for example, `~/.zshrc`) so new terminals also use Java 21.
+
+**Windows (PowerShell):** In the Temurin installer, turn on the "Set JAVA_HOME variable" option. If you skipped it, set it yourself, using the folder the JDK was installed to (check `C:\Program Files\Eclipse Adoptium`):
+
+```powershell
+setx JAVA_HOME "C:\Program Files\Eclipse Adoptium\jdk-21.0.5.11-hotspot"
+```
+
+Then open a **new** PowerShell window and check:
+
+```powershell
+java -version
+echo $env:JAVA_HOME
+```
+
+A Firebase account or global Firebase CLI install is not required for local build, tests, or emulator use; `npx` downloads the CLI when needed.
 
 Clone the repository:
 
@@ -206,7 +225,17 @@ The app's live flows use local Firebase Authentication and Firestore emulators. 
    npm --prefix backend run seed
    ```
 
-   The package script builds the seed code and sets `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` for the seed process, so no manual export is needed. The seed script refuses non-local emulator addresses. It uses deterministic IDs, so rerunning it replaces the same documents rather than duplicating them.
+   The package script builds the seed code and sets `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` for the seed process, so no manual export is needed. On Windows PowerShell, the inline variable in that script does not work, so run these instead:
+
+   ```powershell
+   npm --prefix backend run build
+   cd backend
+   $env:FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080"
+   node lib/scripts/seed.js
+   cd ..
+   ```
+
+   The seed script refuses non-local emulator addresses. It uses deterministic IDs, so rerunning it replaces the same documents rather than duplicating them.
 
 3. **Configure the mobile app.** Create `mobile/.env` (do not commit it). For the local emulator demo, use:
 
@@ -219,7 +248,7 @@ The app's live flows use local Firebase Authentication and Firestore emulators. 
 
    The local emulator demo needs those four values. The demo API key is not a secret and is not validated by the emulators. The project ID must match the emulator/seed configuration. `EXPO_PUBLIC_EMULATOR_HOST` is used for both Auth (`9099`) and Firestore (`8080`).
 
-   For an iOS Simulator on the same Mac, keep `127.0.0.1`. For a physical iPhone, set the host to the Mac's current network IP (on many Macs, `ipconfig getifaddr en0`) and keep the phone and computer on the same Wi-Fi. The address can change when Wi-Fi changes; update `.env` and restart Expo when it does.
+   For an iOS Simulator on the same Mac, keep `127.0.0.1`. For a physical iPhone, set the host to the Mac's current network IP (on many Macs, `ipconfig getifaddr en0`; on Windows, run `ipconfig` and use the IPv4 Address of your Wi-Fi adapter) and keep the phone and computer on the same Wi-Fi. The address can change when Wi-Fi changes; update `.env` and restart Expo when it does.
 
    `mobile/.env.example` also lists the Firebase configuration keys used when connecting to a real Firebase project: `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, and `EXPO_PUBLIC_FIREBASE_APP_ID`. The app also reads `EXPO_PUBLIC_FRONTEND_PREVIEW`; set it to `true` to bypass sign-in and Firebase and use fixture data only. Do not enable preview mode for emulator-backed persistence.
 
@@ -239,6 +268,14 @@ The app's live flows use local Firebase Authentication and Firestore emulators. 
    FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
      ROAMI_ADMIN_PROJECT_ID=roami-7c0bd \
      npm --prefix backend run set-catalog-editor -- <user-uid> grant
+   ```
+
+   On Windows PowerShell:
+
+   ```powershell
+   $env:FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099"
+   $env:ROAMI_ADMIN_PROJECT_ID = "roami-7c0bd"
+   npm --prefix backend run set-catalog-editor -- <user-uid> grant
    ```
 
    Sign out and back in so the app receives the updated token. Do not grant catalog editor access broadly in a real project; see [the city import guide](docs/city-import.md).
@@ -272,11 +309,12 @@ The iOS Simulator uses `127.0.0.1`; a physical phone needs the Mac's reachable n
 
 | Symptom                                                  | Fix                                                                                                                                                                                                                                   |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Firebase CLI says Java is too old or cannot find Java 21 | Install JDK 21+, set `JAVA_HOME=$(/usr/libexec/java_home -v 21)`, open a new terminal, and check `java -version`.                                                                                                                     |
+| Firebase CLI says Java is too old or cannot find Java 21 | Install JDK 21+, set `JAVA_HOME` (macOS: `$(/usr/libexec/java_home -v 21)`; Windows: see Prerequisites), open a new terminal, and check `java -version`. |
 | Sign-in reports `auth/invalid-refresh-token`             | Sign out and sign in again to refresh the persisted session. If the stale session remains, clear Expo Go's app storage and sign in again.                                                                                             |
 | Sign-in spins, or the app reports a network error        | Confirm Auth and Firestore emulators are running on 9099 and 8080. Confirm `EXPO_PUBLIC_EMULATOR_HOST` is reachable from the device. Restart Expo with `--clear`.                                                                     |
 | Expo Go says the project needs a newer version           | Update Expo Go from the App Store, then restart the project with `npm --prefix mobile start -- --clear`.                                                                                                                              |
 | Works in Simulator but not on an iPhone                  | `127.0.0.1` points to the phone itself. Set `EXPO_PUBLIC_EMULATOR_HOST` to the Mac's current Wi-Fi/LAN IP, ensure both devices share a network that permits peer connections, and restart Expo. Re-check the IP after changing Wi-Fi. |
+| Windows: phone cannot reach the app or emulator          | Allow Node.js through Windows Defender Firewall on private networks, or start Expo with `npx expo start --tunnel`. |
 | Explore shows fixture/demo data or saves are temporary   | Check `EXPO_PUBLIC_API_MODE=live`, ensure `EXPO_PUBLIC_FRONTEND_PREVIEW` is not `true`, and confirm the file is exactly `mobile/.env`; restart Expo with `--clear`.                                                                   |
 | Seattle places are missing                               | Restarting the emulator clears its data. Run `npm --prefix backend run seed` again.                                                                                                                                                   |
 | Port 8080 or 9099 is already in use                      | Stop the other emulator process, then restart the emulator command.                                                                                                                                                                   |

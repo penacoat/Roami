@@ -132,9 +132,14 @@ function getTripRecord(id: string): TripRecord {
 }
 
 function tripView(record: TripRecord): TripView {
+  const recommendationIds = new Set(allRecs().map((recommendation) => recommendation.id));
   const stops: TripStopView[] = [...record.stops]
     .sort((a, b) => a.day - b.day || a.order - b.order)
-    .map((s) => ({ ...s, place: s.placeId ? getPlace(s.placeId) : null }));
+    .map((s) => ({
+      ...s,
+      recommendationIds: s.recommendationIds.filter((id) => recommendationIds.has(id)),
+      place: s.placeId ? getPlace(s.placeId) : null,
+    }));
   return {
     trip: record.trip,
     candidates: record.trip.candidatePlaceIds
@@ -236,6 +241,8 @@ const discoveryHandlers: Pick<
   | 'unfollowUser'
   | 'searchRecommendations'
   | 'createRecommendation'
+  | 'deleteRecommendation'
+  | 'listMyRecommendations'
   | 'savePlace'
   | 'listSavedPlaces'
   | 'updateSavedNote'
@@ -389,6 +396,26 @@ const discoveryHandlers: Pick<
     };
     userRecs = [...userRecs, view];
     return clone({ recommendation: view });
+  },
+
+  async deleteRecommendation(request) {
+    await delay();
+    const recommendation = allRecs().find((item) => item.id === request.recommendationId);
+    if (!recommendation) throw new ApiError('not-found', 'That postcard no longer exists.');
+    if (recommendation.author?.id !== profile.id) {
+      throw new ApiError('permission-denied', 'You can only delete your own postcards.');
+    }
+    userRecs = userRecs.filter((item) => item.id !== request.recommendationId);
+    return { deleted: true };
+  },
+
+  async listMyRecommendations() {
+    await delay();
+    return clone({
+      recommendations: allRecs()
+        .filter((recommendation) => recommendation.author?.id === profile.id)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)),
+    });
   },
 
   async savePlace(request) {

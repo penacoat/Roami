@@ -200,8 +200,10 @@ function checkQuery(q: Query) {
       return;
     }
     case 'recommendations':
-      if (eq('moderationStatus')?.value !== 'active') {
-        throw deny("recommendation queries need where moderationStatus == 'active'");
+      if (eq('moderationStatus')?.value !== 'active' && eq('authorId')?.value !== uid) {
+        throw deny(
+          "recommendation queries need where moderationStatus == 'active' or authorId == me",
+        );
       }
       return;
     case 'savedPlaces':

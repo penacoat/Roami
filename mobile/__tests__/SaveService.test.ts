@@ -133,7 +133,7 @@ describe('listSavedPlaces', () => {
     const { saved } = await listSavedPlaces({});
     expect(saved.map((s) => s.place.id)).toEqual(['p-park']);
   });
-  it('shows a recommendation removed after saving as unavailable, keeping the save', async () => {
+  it('skips a recommendation removed after saving, keeping the save', async () => {
     await savePlace({ placeId: 'p-sam', recommendationId: 'r5' });
     await savePlace({ placeId: 'p-sam', recommendationId: 'r7' });
     await updateSavedNote({ placeId: 'p-sam', personalNote: 'Go Thursday' });
@@ -142,11 +142,23 @@ describe('listSavedPlaces', () => {
     const { saved } = await listSavedPlaces({});
     expect(saved).toHaveLength(1);
     expect(saved[0].personalNote).toBe('Go Thursday');
-    expect(saved[0].recommendations.map((r) => [r.id, r.status])).toEqual([
-      ['r5', 'unavailable'],
-      ['r7', 'available'],
-    ]);
-    expect(saved[0].recommendations[0]).toMatchObject({ author: null, description: '', tags: [] });
+    expect(saved[0].recommendations.map((r) => [r.id, r.status])).toEqual([['r7', 'available']]);
+  });
+
+  it('skips a hard-deleted recommendation while preserving the saved place and note', async () => {
+    await savePlace({ placeId: 'p-sam', recommendationId: 'r5' });
+    await updateSavedNote({ placeId: 'p-sam', personalNote: 'Keep my note' });
+    fake.docs.delete('recommendations/r5');
+
+    const { saved } = await listSavedPlaces({});
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      place: { id: 'p-sam' },
+      personalNote: 'Keep my note',
+      recommendations: [],
+    });
+    expect(fake.get('savedPlaces/alice_p-sam')).toBeDefined();
   });
 });
 

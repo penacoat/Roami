@@ -44,9 +44,9 @@ function unavailableView(id: string, place: PlaceSummary): RecommendationView {
 }
 
 /**
- * Builds the views for these saves, in the order given. Recommendations that
- * were removed since show as unavailable, and the save, its note, and its other
- * recommendations stay intact. Saves whose place left the catalog are skipped.
+ * Builds the views for these saves, in the order given. Unavailable references
+ * are skipped while the save, its note, and its other recommendations stay intact.
+ * Saves whose place left the catalog are skipped.
  */
 async function toSavedPlaceViews(saves: SavedPlace[]): Promise<SavedPlaceView[]> {
   const [places, recs] = await Promise.all([
@@ -64,9 +64,10 @@ async function toSavedPlaceViews(saves: SavedPlace[]): Promise<SavedPlaceView[]>
     return [
       {
         place,
-        recommendations: save.recommendationIds.map(
-          (id) => views.get(id) ?? unavailableView(id, place),
-        ),
+        recommendations: save.recommendationIds.flatMap((id) => {
+          if (!recs.has(id)) return [];
+          return [views.get(id) ?? unavailableView(id, place)];
+        }),
         personalNote: save.personalNote,
         createdAt: save.createdAt,
       },

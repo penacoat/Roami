@@ -22,7 +22,11 @@ import {
   setUsername,
   updateProfile,
 } from './ProfileService';
-import { createRecommendation } from './RecommendationService';
+import {
+  createRecommendation,
+  deleteRecommendation,
+  listMyRecommendations,
+} from './RecommendationService';
 import {
   addFixedActivity,
   addStop,
@@ -80,6 +84,8 @@ export function registerServices(): void {
     unfollowUser,
     searchRecommendations,
     createRecommendation,
+    deleteRecommendation,
+    listMyRecommendations,
     savePlace,
     listSavedPlaces,
     updateSavedNote,

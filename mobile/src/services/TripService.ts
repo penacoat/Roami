@@ -23,6 +23,7 @@ import { ApiError } from '../api';
 import { getCurrentUserId } from '../auth/AuthService';
 import { MAX_CANDIDATES, validateNewTrip, validateStopDetails } from '../logic/trips';
 import { getPlacesByIds } from '../repositories/PlaceRepository';
+import { getRecommendationsByIds } from '../repositories/RecommendationRepository';
 import {
   createTrip as saveNewTrip,
   getTrip as readTrip,
@@ -90,11 +91,18 @@ export function checkTripRevision(trip: Trip, expectedRevision: number): void {
 export async function buildTripView(trip: Trip, stops: TripStop[]): Promise<TripView> {
   const scheduled = new Set(stops.map((s) => s.placeId).filter((id): id is string => !!id));
   const candidateIds = trip.candidatePlaceIds.filter((id) => !scheduled.has(id));
-  const places = await getPlacesByIds([...candidateIds, ...scheduled]);
+  const [places, recommendations] = await Promise.all([
+    getPlacesByIds([...candidateIds, ...scheduled]),
+    getRecommendationsByIds(stops.flatMap((stop) => stop.recommendationIds)),
+  ]);
 
   const sorted: TripStopView[] = [...stops]
     .sort((a, b) => a.day - b.day || a.order - b.order)
-    .map((s) => ({ ...s, place: s.placeId ? (places.get(s.placeId) ?? null) : null }));
+    .map((s) => ({
+      ...s,
+      recommendationIds: s.recommendationIds.filter((id) => recommendations.has(id)),
+      place: s.placeId ? (places.get(s.placeId) ?? null) : null,
+    }));
 
   return {
     trip,

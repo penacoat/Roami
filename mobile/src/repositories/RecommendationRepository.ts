@@ -1,6 +1,7 @@
 import type { ModerationStatus, Recommendation } from '@roami/shared';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -57,6 +58,18 @@ function recommendationDocument(recommendation: Recommendation): DocumentData {
 
 export async function createRecommendation(recommendation: Recommendation): Promise<void> {
   await setDoc(doc(db, RECOMMENDATIONS, recommendation.id), recommendationDocument(recommendation));
+}
+
+export async function deleteRecommendation(recommendationId: string): Promise<void> {
+  await deleteDoc(doc(db, RECOMMENDATIONS, recommendationId));
+}
+
+/** Recommendations authored by one user; the rules require the authorId filter. */
+export async function listByAuthor(authorId: string): Promise<Recommendation[]> {
+  const snapshot = await getDocs(
+    query(collection(db, RECOMMENDATIONS), where('authorId', '==', authorId)),
+  );
+  return snapshot.docs.map((entry) => toRecommendation(entry.id, entry.data()));
 }
 
 /** Active recommendations for one place. The rules require the moderationStatus filter. */
@@ -131,5 +144,9 @@ export async function getRecommendationsByIds(ids: string[]): Promise<Map<string
       }
     }),
   );
-  return new Map(found.flatMap((r) => (r ? [[r.id, r] as const] : [])));
+  return new Map(
+    found.flatMap((recommendation) =>
+      recommendation ? [[recommendation.id, recommendation] as const] : [],
+    ),
+  );
 }
