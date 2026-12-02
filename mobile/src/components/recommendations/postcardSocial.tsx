@@ -32,7 +32,6 @@ export function PostcardSocial({
   onToggleSave,
   children,
 }: Props) {
-  const [showComments, setShowComments] = useState(false);
   // which panel is open: '' (none), 'comments', or 'report' - only one accessed at a time
   const [open, setOpen] = useState('');
   const [message, setMessage] = useState('');
