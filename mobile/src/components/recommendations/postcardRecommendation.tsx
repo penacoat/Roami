@@ -8,6 +8,7 @@ import { PLACE_PHOTOS } from './placePhotos';
 interface Props {
   recommendation: RecommendationView;
   onOpenPlace: (placeId: string, recommendationId: string) => void;
+  children?: React.ReactNode;
 }
 
 //colors athena used
@@ -19,6 +20,29 @@ const MUTED = '#505A72';
 const LINE = '#DFD7C5';
 const ACCENT = '#A83E28';
 const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia' });
+
+// card colors for places without a photo, by kind of place
+const CATEGORY_COLORS: Record<string, string> = {
+  cafe: '#6B4A3A',
+  'tea shop': '#6B4A3A',
+  'dessert cafe': '#6B4A3A',
+  park: '#3F6B4E',
+  garden: '#3F6B4E',
+  beach: '#3F6B4E',
+  museum: '#7A3E52',
+  'public art': '#7A3E52',
+  'music venue': '#4A3A6B',
+  theater: '#4A3A6B',
+  cinema: '#4A3A6B',
+  restaurant: ACCENT,
+  market: ACCENT,
+  viewpoint: '#2E5E7A',
+  attraction: '#2E5E7A',
+  library: '#5C5A3A',
+  bookstore: '#5C5A3A',
+  'bookstore cafe': '#5C5A3A',
+};
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 //to turn dates into a written out format
@@ -35,14 +59,17 @@ function firstSentence(text: string): string {
   return match ? match[0].trim() : text;
 }
 
-export function PostcardRecommendation({ recommendation, onOpenPlace }: Props) {
+export function PostcardRecommendation({ recommendation, onOpenPlace, children }: Props) {
   const [showBack, setShowBack] = useState(false);
 
   const name = recommendation.author?.name ?? 'A fellow traveler';
   const city = recommendation.place.city ?? '';
   const stamp = city ? city.slice(0, 3).toUpperCase() : '—';
   const date = formatDate(recommendation.visitDate ?? recommendation.createdAt);
-  const photo = PLACE_PHOTOS[recommendation.place.id];
+  const listPhoto = PLACE_PHOTOS[recommendation.place.id];
+  const photo = listPhoto ?? recommendation.place.photos?.[0]?.url;
+  const category = recommendation.place.category;
+  const cardColor = CATEGORY_COLORS[category] ?? INK;
   const sample = getApiMode() === 'fixtures' || Boolean(process.env.EXPO_PUBLIC_EMULATOR_HOST);
 
   return (
@@ -103,16 +130,12 @@ export function PostcardRecommendation({ recommendation, onOpenPlace }: Props) {
           </View>
         ) : (
           <View style={styles.front}>
-            <View style={styles.photoArea}>
+            <View style={[styles.photoArea, { backgroundColor: cardColor }]}>
               {photo ? <Image source={{ uri: photo }} style={styles.photo} /> : null}
               {photo ? <View style={styles.photoShade} /> : null}
-              {photo ? <Text style={styles.photoLabel}>Illustrative photo</Text> : null}
-              <Text
-                style={styles.frontPicture}
-                numberOfLines={2}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-              >
+              {listPhoto ? <Text style={styles.photoLabel}>Illustrative photo</Text> : null}
+              {photo ? null : <Text style={styles.categoryLabel}>{category.toUpperCase()}</Text>}
+              <Text style={styles.frontPicture} numberOfLines={2}>
                 {recommendation.place.name}
               </Text>
               <View style={[styles.flipButton, styles.flipCorner]}>
@@ -129,7 +152,8 @@ export function PostcardRecommendation({ recommendation, onOpenPlace }: Props) {
         )}
       </Pressable>
 
-      {/* footer */}
+      {/* the buttons under the postcard (like comment save follow) */}
+      {children}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`See place: ${recommendation.place.name}, recommended by ${name}`}
@@ -154,6 +178,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 4,
+  },
+  categoryLabel: {
+    position: 'absolute',
+    top: 14,
+    left: 18,
+    fontSize: 11,
+    letterSpacing: 1.8,
+    fontWeight: '700',
+    color: CARD,
   },
   postLayout: {
     backgroundColor: PAPER,
@@ -269,7 +302,8 @@ const styles = StyleSheet.create({
   },
   frontPicture: {
     color: CARD,
-    fontSize: 36,
+    fontSize: 28,
+    lineHeight: 34,
     fontFamily: SERIF,
     marginBottom: 4,
     paddingRight: 80,
@@ -356,14 +390,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     marginTop: 10,
   },
   placeName: {
     flex: 1,
     marginRight: 10,
     color: TEXT,
-    fontSize: 24,
+    fontSize: 17,
     fontFamily: SERIF,
   },
   seePlace: {

@@ -1,7 +1,6 @@
 import type { RecommendationView } from '@roami/shared';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-
 import { callApi } from '../../api';
 import { buttonOutline } from '../buttonStyles';
 import { palette, type } from '../../design/tokens';
@@ -27,8 +26,18 @@ export function MyPostcards() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    async function firstLoad() {
+      try {
+        const { recommendations } = await callApi('listMyRecommendations', {});
+        setRecommendations(recommendations);
+      } catch {
+        setLoadFailed(true);
+      } finally {
+        setLoading(false);
+      }
+    }
+    firstLoad();
+  }, []);
 
   async function remove(recommendationId: string) {
     setDeletingId(recommendationId);

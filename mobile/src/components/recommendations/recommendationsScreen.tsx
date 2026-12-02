@@ -15,6 +15,8 @@ import { useCity, nearCity } from '../../cities/CityProvider';
 import { CitySelector } from '../../cities/CitySelector';
 import { buttonOutline } from '../buttonStyles';
 import { PostcardRecommendation } from './postcardRecommendation';
+import { matchesInterests } from './forYou';
+import { PostcardSocial } from './postcardSocial';
 import { PageSignature } from '../../design/PageSignature';
 import { palette, type } from '../../design/tokens';
 
@@ -47,6 +49,82 @@ export function RecommendationsScreen({
   const [pendingFollowId, setPendingFollowId] = useState('');
   const [followingUserId, setFollowingUserId] = useState('');
   const generation = useRef(0);
+  const [interests, setInterests] = useState<string[]>([]);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+
+  // load your interests and which postcards you've saved
+  useEffect(() => {
+    async function loadMine() {
+      try {
+        const { profile } = await callApi('getProfile', {});
+        setInterests(profile.interests);
+        const { saved } = await callApi('listSavedPlaces', {});
+        const ids = [];
+        for (const item of saved) {
+          for (const rec of item.recommendations) {
+            ids.push(rec.id);
+          }
+        }
+        setSavedIds(ids);
+      } catch {
+        // if this fails, the feed still works; the postcards just won't show as saved
+      }
+    }
+    loadMine();
+  }, []);
+
+  // saves the postcard to the Saved tab, or takes it out if it's already saved
+  async function toggleSave(placeId: string, recommendationId: string) {
+    try {
+      if (savedIds.includes(recommendationId)) {
+        await callApi('removeSavedRecommendation', {
+          placeId: placeId,
+          recommendationId: recommendationId,
+        });
+        setSavedIds(savedIds.filter((id) => id !== recommendationId));
+      } else {
+        await callApi('savePlace', { placeId: placeId, recommendationId: recommendationId });
+        setSavedIds([...savedIds, recommendationId]);
+      }
+    } catch {
+      setError('Could not update your saved postcards. Try again.');
+    }
+  }
+
+  // like counts for the postcards on screen, keyed by postcard ID
+  const [likes, setLikes] = useState<Record<string, { count: number; likedByMe: boolean }>>({});
+  const idsKey = recommendations.map((rec) => rec.id).join(',');
+  useEffect(() => {
+    async function loadLikes() {
+      if (idsKey === '') return;
+      try {
+        const response = await callApi('getLikes', {
+          recommendationIds: idsKey.split(',').slice(0, 50),
+        });
+        setLikes(response.likes);
+      } catch {
+        // likes are optional; the feed still works without them
+      }
+    }
+    loadLikes();
+  }, [idsKey]);
+
+  // if this fails, the postcard shows the error under its like button
+  async function toggleLike(recommendationId: string) {
+    const current = likes[recommendationId] ?? { count: 0, likedByMe: false };
+    if (current.likedByMe) {
+      await callApi('unlikeRecommendation', { recommendationId: recommendationId });
+      setLikes({ ...likes, [recommendationId]: { count: current.count - 1, likedByMe: false } });
+    } else {
+      await callApi('likeRecommendation', { recommendationId: recommendationId });
+      setLikes({ ...likes, [recommendationId]: { count: current.count + 1, likedByMe: true } });
+    }
+  }
+
+  // postcards that match your interests go first
+  const forYou = recommendations.filter((rec) => matchesInterests(rec, interests));
+  const others = recommendations.filter((rec) => !matchesInterests(rec, interests));
+  const shown = [...forYou, ...others];
 
   useEffect(() => {
     let active = true;
@@ -239,32 +317,44 @@ export function RecommendationsScreen({
             </Text>
           )
         ) : (
-          recommendations.map((rec) => (
+          shown.map((rec) => (
             <View key={rec.id}>
-              <PostcardRecommendation recommendation={rec} onOpenPlace={onOpenPlace} />
-              {rec.author && rec.author.id !== followingUserId && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    followingIds.includes(rec.author.id)
-                      ? `Unfollow ${rec.author.name}`
-                      : `Follow ${rec.author.name}`
-                  }
-                  accessibilityState={{
-                    disabled: pendingFollowId === rec.author.id,
-                    busy: pendingFollowId === rec.author.id,
-                  }}
-                  disabled={pendingFollowId === rec.author.id}
-                  onPress={() => void toggleFollow(rec.author!.id, rec.author!.name)}
-                  style={styles.follow}
-                >
-                  <Text style={styles.action}>
-                    {followingIds.includes(rec.author.id)
-                      ? 'Following · Unfollow'
-                      : `Follow ${rec.author.name}`}
-                  </Text>
-                </Pressable>
+              {forYou.includes(rec) && (
+                <Text style={styles.forYou}>★ For you · matches your interests</Text>
               )}
+              <PostcardRecommendation recommendation={rec} onOpenPlace={onOpenPlace}>
+                <PostcardSocial
+                  recommendationId={rec.id}
+                  placeName={rec.place.name}
+                  liked={likes[rec.id]?.likedByMe ?? false}
+                  likeCount={likes[rec.id]?.count ?? 0}
+                  onToggleLike={() => toggleLike(rec.id)}
+                  saved={savedIds.includes(rec.id)}
+                  onToggleSave={() => toggleSave(rec.place.id, rec.id)}
+                >
+                  {rec.author && rec.author.id !== followingUserId && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        followingIds.includes(rec.author.id)
+                          ? `Unfollow ${rec.author.name}`
+                          : `Follow ${rec.author.name}`
+                      }
+                      accessibilityState={{
+                        disabled: pendingFollowId === rec.author.id,
+                        busy: pendingFollowId === rec.author.id,
+                      }}
+                      disabled={pendingFollowId === rec.author.id}
+                      onPress={() => void toggleFollow(rec.author!.id, rec.author!.name)}
+                      style={styles.follow}
+                    >
+                      <Text style={styles.action}>
+                        {followingIds.includes(rec.author.id) ? 'Following' : 'Follow'}
+                      </Text>
+                    </Pressable>
+                  )}
+                </PostcardSocial>
+              </PostcardRecommendation>
             </View>
           ))
         )}
@@ -320,13 +410,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   follow: {
-    ...buttonOutline,
-    minHeight: 40,
-    paddingHorizontal: 12,
-    marginTop: 6,
-    marginBottom: 12,
+    minHeight: 44,
     justifyContent: 'center',
-    alignSelf: 'flex-end',
   },
   more: {
     ...buttonOutline,
@@ -338,4 +423,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   action: { ...type.action, color: palette.primary },
+  forYou: { ...type.caption, color: palette.red, marginTop: 8, marginBottom: 4 },
 });

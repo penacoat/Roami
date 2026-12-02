@@ -63,7 +63,7 @@ export function FindPeople() {
 
   return (
     <View style={styles.box}>
-      <Text style={styles.label}>Find people</Text>
+      <Text style={styles.label}>Search for Fellow Travelers</Text>
       <View style={styles.row}>
         <TextInput
           accessibilityLabel="Search usernames"
