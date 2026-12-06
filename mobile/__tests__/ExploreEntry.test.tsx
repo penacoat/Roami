@@ -236,6 +236,9 @@ it('creates a postcard from Profile and returns to a refreshed list', async () =
   await fireEvent.changeText(screen.getByLabelText('Email'), 'demo@example.test');
   await fireEvent.changeText(screen.getByLabelText('Password'), 'demo-test-password');
   await fireEvent.press(screen.getByText('Sign in'));
+  await screen.findByText('Choose a username');
+  await fireEvent.changeText(screen.getByLabelText('Username'), 'demo_user');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByLabelText('Open Jazz Alley');
   await fireEvent.press(screen.getByLabelText('Profile, tab, 6 of 6'));
   await screen.findByText('No postcards yet.');
@@ -270,6 +273,9 @@ it('opens author profiles from feed, search results and place details, and opens
   await fireEvent.changeText(screen.getByLabelText('Email'), 'demo@example.test');
   await fireEvent.changeText(screen.getByLabelText('Password'), 'demo-test-password');
   await fireEvent.press(screen.getByText('Sign in'));
+  await screen.findByText('Choose a username');
+  await fireEvent.changeText(screen.getByLabelText('Username'), 'demo_user');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByLabelText('Open Jazz Alley');
   await fireEvent.press(screen.getByLabelText('Postcards, tab, 2 of 5'));
   await screen.findByLabelText('Read postcard for Jazz Alley by Maya');
