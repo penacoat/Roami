@@ -1,7 +1,7 @@
 import type { CityLocation } from '@roami/shared';
 import * as location from 'expo-location';
 
-/** Runs only after the user chooses the location action; never watches GPS. */
+/** One location lookup at startup or on request; never watches GPS. */
 export async function currentCity(): Promise<CityLocation> {
   const permission = await location.requestForegroundPermissionsAsync();
   if (!permission.granted) {

@@ -194,12 +194,16 @@ export function usePlaces(city: string, savedRefreshKey: number, location?: City
       failed: false,
     });
     try {
-      const entry =
-        remove && recommendationId
-          ? (await callApi('removeSavedRecommendation', { placeId, recommendationId })).saved
-          : remove
-            ? (await callApi('removeSavedPlace', { placeId }), undefined)
-            : (await callApi('savePlace', { placeId, recommendationId })).saved;
+      let entry: SavedPlaceView | undefined;
+      if (remove && recommendationId) {
+        const result = await callApi('removeSavedRecommendation', { placeId, recommendationId });
+        entry = result.saved;
+      } else if (remove) {
+        await callApi('removeSavedPlace', { placeId });
+      } else {
+        const result = await callApi('savePlace', { placeId, recommendationId });
+        entry = result.saved;
+      }
       savedRevision.current += 1;
       setSavedPlaces((current) => {
         const next = new Map(current);

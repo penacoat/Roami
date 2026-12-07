@@ -25,7 +25,7 @@ export function CityPicker({
   onSelect,
   onClose,
 }: {
-  current: CityLocation;
+  current?: CityLocation;
   onSelect: (city: CityLocation) => void;
   onClose: () => void;
 }) {
@@ -96,6 +96,15 @@ export function CityPicker({
     locationRequest.current += 1;
     onClose();
   }
+  function changeQuery(value: string) {
+    locationRequest.current += 1;
+    locationBusy.current = false;
+    setLocating(false);
+    setLocationError('');
+    setSelecting(false);
+    setSelectionError('');
+    setQuery(value);
+  }
   async function locate() {
     if (locationBusy.current) return;
     const request = ++locationRequest.current;
@@ -140,15 +149,7 @@ export function CityPicker({
           accessibilityLabel="City name"
           placeholder="City, region or country"
           value={query}
-          onChangeText={(value) => {
-            locationRequest.current += 1;
-            locationBusy.current = false;
-            setLocating(false);
-            setLocationError('');
-            setSelecting(false);
-            setSelectionError('');
-            setQuery(value);
-          }}
+          onChangeText={changeQuery}
           maxLength={100}
           autoCorrect={false}
           autoCapitalize="words"
@@ -194,16 +195,18 @@ export function CityPicker({
           {text.length < 2 ? (
             <>
               <Text style={styles.hint}>Type at least two letters to find a city.</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Select city: ${cityLabel(current)}`}
-                disabled={selecting}
-                onPress={() => void choose(current)}
-                style={styles.option}
-              >
-                <Text style={styles.action}>{cityLabel(current)}</Text>
-                <Text style={styles.hint}>Current city</Text>
-              </Pressable>
+              {current && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select city: ${cityLabel(current)}`}
+                  disabled={selecting}
+                  onPress={() => void choose(current)}
+                  style={styles.option}
+                >
+                  <Text style={styles.action}>{cityLabel(current)}</Text>
+                  <Text style={styles.hint}>Current city</Text>
+                </Pressable>
+              )}
             </>
           ) : !ready ? (
             <ActivityIndicator

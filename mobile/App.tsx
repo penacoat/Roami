@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { Sacramento_400Regular } from '@expo-google-fonts/sacramento';
-import { CityProvider } from './src/cities/CityProvider';
+import { CityGate } from './src/cities/CityGate';
 import { RoamiLoading } from './src/design/RoamingRibbon';
 import { isFrontendPreview } from './src/config/preview';
 
@@ -72,7 +72,13 @@ export function Root({ fontsReady }: { fontsReady: boolean }) {
       </Stack>
     </View>
   );
-  return uid ? <UsernameGate key={uid}>{app}</UsernameGate> : app;
+  return uid ? (
+    <UsernameGate key={uid}>
+      <CityGate>{app}</CityGate>
+    </UsernameGate>
+  ) : (
+    app
+  );
 }
 
 export default function App() {
@@ -80,9 +86,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <CityProvider>
-          <Root fontsReady={fontsLoaded || Boolean(fontError)} />
-        </CityProvider>
+        <Root fontsReady={fontsLoaded || Boolean(fontError)} />
       </AuthProvider>
     </SafeAreaProvider>
   );

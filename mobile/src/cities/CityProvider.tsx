@@ -1,7 +1,8 @@
 import type { CityLocation } from '@roami/shared';
 import React, { createContext, useContext, useMemo, useState } from 'react';
 
-const DEFAULT_CITY: CityLocation = {
+// Used by the sample-data preview. Live startup supplies the detected or chosen city.
+const PREVIEW_CITY: CityLocation = {
   id: 'geonames:5809844',
   name: 'Seattle',
   region: 'Washington',
@@ -15,15 +16,18 @@ type Selection = {
 };
 const CityContext = createContext<Selection | null>(null);
 
-export function CityProvider({ children }: React.PropsWithChildren) {
-  const [city, setCity] = useState(DEFAULT_CITY);
+export function CityProvider({
+  children,
+  initialCity = PREVIEW_CITY,
+}: React.PropsWithChildren<{ initialCity?: CityLocation }>) {
+  const [city, setCity] = useState(initialCity);
   const value = useMemo(() => ({ city, setCity }), [city]);
   return <CityContext.Provider value={value}>{children}</CityContext.Provider>;
 }
 
 export function useCity() {
   const shared = useContext(CityContext);
-  const [city, setCity] = useState(DEFAULT_CITY);
+  const [city, setCity] = useState(PREVIEW_CITY);
   return shared ?? { city, setCity };
 }
 

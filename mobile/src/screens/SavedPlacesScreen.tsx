@@ -63,7 +63,9 @@ export function SavedPlacesScreen({ refreshKey, onOpenPlace, onExplore }: Props)
         }
       })
       .catch(() => {
-        if (active) setError('Could not load saved places. Please try again.');
+        if (active && currentRevision === revision.current) {
+          setError('Could not load saved places. Please try again.');
+        }
       })
       .finally(() => {
         if (active) {
@@ -96,6 +98,13 @@ export function SavedPlacesScreen({ refreshKey, onOpenPlace, onExplore }: Props)
     if (loading || busy.current) return;
     setRefreshing(true);
     setRefresh((value) => value + 1);
+  }
+
+  function noteSaved(saved: SavedPlaceView) {
+    revision.current += 1;
+    setPlaces((current) =>
+      current.map((entry) => (entry.place.id === saved.place.id ? saved : entry)),
+    );
   }
 
   async function unsave(item: SavedPlaceView) {
@@ -282,11 +291,7 @@ export function SavedPlacesScreen({ refreshKey, onOpenPlace, onExplore }: Props)
                 placeId={item.place.id}
                 placeName={item.place.name}
                 note={item.personalNote}
-                onSaved={(saved) =>
-                  setPlaces((current) =>
-                    current.map((entry) => (entry.place.id === saved.place.id ? saved : entry)),
-                  )
-                }
+                onSaved={noteSaved}
               />
               <View style={[placeActionStyles.row, { marginTop: 10 }]}>
                 <AddToItinerary

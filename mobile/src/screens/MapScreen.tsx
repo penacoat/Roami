@@ -95,7 +95,6 @@ export function MapScreen({
         }
       : cityRegion;
   }, [mapPlaces, selected, cityRegion]);
-  const showMap = true;
   const fitKey = JSON.stringify(
     pins.map(({ id, latitude, longitude }) => [id, latitude, longitude]),
   );
@@ -166,10 +165,10 @@ export function MapScreen({
     [cancelPlaceRequest, showPlace],
   );
 
-  const mapState = useRef({ selected, selectedRecommendationId, visible, showPlace, fitPlaces });
+  const mapState = useRef({ selected, selectedRecommendationId, showPlace });
   useLayoutEffect(() => {
-    mapState.current = { selected, selectedRecommendationId, visible, showPlace, fitPlaces };
-  }, [selected, selectedRecommendationId, visible, showPlace, fitPlaces]);
+    mapState.current = { selected, selectedRecommendationId, showPlace };
+  }, [selected, selectedRecommendationId, showPlace]);
   const handleMapReady = useCallback(() => {
     mapReady.current = true;
     const current = mapState.current;
@@ -303,19 +302,17 @@ export function MapScreen({
           }}
         >
           <View style={styles.mapArea}>
-            {showMap && (
-              <PlaceMap
-                mapRef={map}
-                places={mapPlaces}
-                selectedId={selected?.id}
-                initialRegion={initialMapRegion}
-                bottomInset={Math.min(280, panelHeight * 0.58)}
-                onReady={handleMapReady}
-                onRegionChange={handleRegionChange}
-                onSelect={select}
-              />
-            )}
-            {showMap && Platform.OS !== 'web' && (
+            <PlaceMap
+              mapRef={map}
+              places={mapPlaces}
+              selectedId={selected?.id}
+              initialRegion={initialMapRegion}
+              bottomInset={Math.min(280, panelHeight * 0.58)}
+              onReady={handleMapReady}
+              onRegionChange={handleRegionChange}
+              onSelect={select}
+            />
+            {Platform.OS !== 'web' && (
               <View style={[styles.mapTools, { top: insets.top + 12 }]}>
                 <Pressable
                   accessibilityRole="button"

@@ -58,13 +58,6 @@ export function PlacesPanel({
     animate(expanded);
   }, [expanded, animate]);
 
-  const settle = useCallback(
-    (isExpanded: boolean) => {
-      onExpandedChange(isExpanded);
-    },
-    [onExpandedChange],
-  );
-
   const pan = useMemo(() => {
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_, gesture) =>
@@ -74,12 +67,12 @@ export function PlacesPanel({
       },
       onPanResponderRelease: (_, gesture) => {
         if (Math.abs(gesture.dy) > 20 || Math.abs(gesture.vy) > 0.35) {
-          settle(gesture.dy < 0);
+          onExpandedChange(gesture.dy < 0);
         }
       },
       onPanResponderTerminate: () => animate(expanded),
     });
-  }, [settle, animate, expanded]);
+  }, [onExpandedChange, animate, expanded]);
 
   return (
     <Animated.View
@@ -97,7 +90,7 @@ export function PlacesPanel({
             accessibilityState={{ expanded }}
             onPress={() => {
               Keyboard.dismiss();
-              settle(!expanded);
+              onExpandedChange(!expanded);
             }}
             style={styles.gripTouch}
           >

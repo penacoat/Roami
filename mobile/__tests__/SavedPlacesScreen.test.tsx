@@ -104,6 +104,29 @@ it('refreshes when a save finishes after the user has already opened Saved', asy
   await screen.findByRole('button', { name: 'Open saved place: Jazz Alley' });
 });
 
+it('ignores an older refresh failure after a place is successfully unsaved', async () => {
+  await api.callApi('savePlace', { placeId: 'p-jazz' });
+  await render(<SavedPlacesScreen refreshKey={1} onExplore={jest.fn()} onOpenPlace={jest.fn()} />);
+  await screen.findByRole('button', { name: 'Unsave Jazz Alley' });
+  let failRefresh: (reason: Error) => void = () => {};
+  const response = new Promise<never>((_, reject) => {
+    failRefresh = reject;
+  });
+  jest.spyOn(api, 'callApi').mockReturnValueOnce(response);
+  await fireEvent(screen.getByTestId('saved-places-list'), 'refresh');
+  await fireEvent.press(screen.getByRole('button', { name: 'Unsave Jazz Alley' }));
+  await screen.findByText('Save a place in Explore to find it here.');
+
+  await act(async () => {
+    failRefresh(new Error('offline'));
+  });
+
+  expect(screen.getByText('Jazz Alley removed.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Undo removing Jazz Alley' })).toBeTruthy();
+  expect(screen.queryByText('Could not load saved places. Please try again.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry saved places' })).toBeNull();
+});
+
 it('blocks repeated unsave taps while the write is pending', async () => {
   await api.callApi('savePlace', { placeId: 'p-jazz' });
   await render(<SavedPlacesScreen refreshKey={1} onExplore={jest.fn()} onOpenPlace={jest.fn()} />);
@@ -169,6 +192,32 @@ it('adds a private note to a saved place', async () => {
   expect(screen.getByRole('button', { name: 'Edit note for Jazz Alley' })).toBeTruthy();
   const { saved } = await api.callApi('listSavedPlaces', {});
   expect(saved[0]?.personalNote).toBe('Book the 8pm show');
+});
+
+it('keeps a newly saved note when an older refresh finishes later', async () => {
+  await openSaved();
+  const result = await api.callApi('listSavedPlaces', {});
+  const snapshot = { saved: result.saved.map((saved) => ({ ...saved })) };
+  let finishRefresh: (value: typeof snapshot) => void = () => {};
+  const response = new Promise<typeof snapshot>((resolve) => {
+    finishRefresh = resolve;
+  });
+  jest.spyOn(api, 'callApi').mockReturnValueOnce(response);
+  await fireEvent(screen.getByTestId('saved-places-list'), 'refresh');
+  await fireEvent.press(screen.getByRole('button', { name: 'Add note to Jazz Alley' }));
+  await fireEvent.changeText(screen.getByLabelText('Note for Jazz Alley'), 'Book the 8pm show');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save note for Jazz Alley' }));
+  await screen.findByText('Book the 8pm show');
+
+  await act(async () => {
+    finishRefresh(snapshot);
+  });
+
+  expect(screen.getByText('Book the 8pm show')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Edit note for Jazz Alley' })).toBeTruthy();
+  expect((await api.callApi('listSavedPlaces', {})).saved[0]?.personalNote).toBe(
+    'Book the 8pm show',
+  );
 });
 
 it('edits a note and clears it by saving an empty note', async () => {
